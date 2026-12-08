@@ -7,6 +7,28 @@ change behaviour; the Google Reader API stays compatible throughout.
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-12-08
+
+### Changed
+
+- Monthly dependency update, minor and patch releases only:
+  - Go 1.27.4 → 1.27.5 (toolchain and build image).
+  - Go modules: bubbles 2.2.1 → 2.2.2, bubbletea 2.1.0 → 2.2.0,
+    glamour 2.0.1 → 2.1.0, lipgloss 2.0.6 → 2.1.1, goquery 1.13.0 → 1.14.0,
+    x/ansi 0.11.9 → 0.12.0, gofeed 1.5.0 → 1.7.0, MCP go-sdk 1.8.0 → 1.9.1,
+    x/crypto 0.58.0 → 0.60.0, x/image 0.47.0 → 0.48.0, x/net 0.62.0 → 0.63.0,
+    x/term 0.47.0 → 0.48.0, modernc sqlite 1.61.0 → 1.64.0, and their
+    indirect dependencies.
+  - UI: svelte 5.57.2 → 5.60.2, vite 8.3.5 → 8.4.2, vitest 5.0.5 → 5.1.2,
+    @sveltejs/vite-plugin-svelte 7.3.1 → 7.3.3, svelte-check 4.7.7 → 4.7.9,
+    playwright-core 1.64.1 → 1.65.2, fake-indexeddb 6.2.6 → 6.2.9,
+    @tsconfig/svelte 5.0.8 → 5.0.9, Fontsource Newsreader and Schibsted
+    Grotesk 5.3.0 → 5.3.1.
+  - Base images: node:26-alpine, golang:1.27.5-alpine and distroless
+    static-debian13 at their current digests.
+  - CI actions: setup-go 7.1.0, setup-node 7.2.0, docker/login-action 4.8.0,
+    cosign-installer 4.1.4, sbom-action 0.24.4, goreleaser-action 7.3.0.
+
 ## [0.26.1] - 2026-11-16
 
 ### Security
