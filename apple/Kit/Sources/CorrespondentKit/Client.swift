@@ -28,17 +28,21 @@ public final class Client: Sendable {
         self.session = session
     }
 
-    /// Exchanges a username and password for a token named after this
-    /// device; the password is never kept.
-    public static func signIn(server: URL, username: String, password: String, device: String,
+    /// Exchanges a username and password, or an access code an admin made,
+    /// for a token named after this device; neither is kept. A token from a
+    /// code ends when the code is revoked.
+    public static func signIn(server: URL, username: String, password: String = "", code: String? = nil, device: String,
                               session: URLSession = .shared) async throws -> (token: String, username: String) {
         struct Out: Decodable { var token: String; var username: String }
         let anonymous = Client(server: server, token: "", session: session)
-        let out: Out = try await anonymous.call("POST", "/tokens/login", body: [
-            "username": username, "password": password, "name": device, "scope": "write",
-        ])
+        var body = ["username": username, "name": device, "scope": "write"]
+        if let code { body["code"] = code } else { body["password"] = password }
+        let out: Out = try await anonymous.call("POST", "/tokens/login", body: body)
         return (out.token, out.username)
     }
+
+    /// The server's privacy policy, a plain page anyone can read.
+    public static func privacyURL(_ server: URL) -> URL { server.appendingPathComponent("privacy") }
 
     /// Normalizes what a reader types as the server address.
     public static func serverURL(_ typed: String) -> URL? {
@@ -334,6 +338,14 @@ public final class Client: Sendable {
     /// The article's audio (MP3), once it exists.
     public func audio(_ id: EntryID) async throws -> Data {
         try await data("GET", "/entries/\(id)/audio")
+    }
+
+    /// Deletes the account and everything in it, confirmed with its
+    /// username and its password or an access code. This token goes too.
+    public func deleteAccount(username: String, password: String = "", code: String? = nil) async throws {
+        var body = ["username": username]
+        if let code { body["code"] = code } else { body["password"] = password }
+        let _: Empty = try await call("DELETE", "/account", body: body)
     }
 
     /// Revokes this device's token.

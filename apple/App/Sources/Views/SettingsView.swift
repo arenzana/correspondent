@@ -12,6 +12,7 @@ struct SettingsView: View {
     var onBack: (() -> Void)? = nil
     @State private var saving = false
     @State private var confirmSignOut = false
+    @State private var deleting = false
     @State private var obsidianVault = ""
     @State private var obsidianFolder = "Correspondent"
     @State private var search: String = {
@@ -34,8 +35,8 @@ struct SettingsView: View {
         ("Integrations", "send integration webhook readwise reader instapaper raindrop wallabag linkding karakeep obsidian vault note read later"),
         ("Apps & sync", "reeder apps freshrss google reader server username password sync api"),
         ("This device", "offline badge count icon dock notifications bell test save background audio listen"),
-        ("Account", "server sign out password passkey web token"),
-        ("About", "version build source"),
+        ("Account", "server sign out password passkey web token delete account remove"),
+        ("About", "version build source privacy policy"),
     ]
 
     /// A section's place to scroll to. Not its bare title: the section
@@ -102,6 +103,7 @@ struct SettingsView: View {
         } message: {
             Text("This device's token is revoked and its offline copy deleted.")
         }
+        .sheet(isPresented: $deleting) { DeleteAccountSheet() }
     }
 
     // MARK: Sections
@@ -435,6 +437,10 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 row("Server", app.account?.server.host() ?? "")
                 row("Signed in as", app.account?.username ?? "")
+                if app.me?.demo == true {
+                    Text("This is a shared demo account for trying Correspondent. It keeps no passwords or keys, and goes back to its sample feeds every night.")
+                        .font(Typeface.ui.font(13.5)).foregroundStyle(theme.slate)
+                }
                 Text("Passkeys, passwords, AI keys, notifications and subscriptions are managed in Correspondent on the web.")
                     .font(Typeface.ui.font(13.5)).foregroundStyle(theme.slate)
                 HStack(spacing: 10) {
@@ -444,6 +450,9 @@ struct SettingsView: View {
                     }
                     Button("Sign out") { confirmSignOut = true }.buttonStyle(QuietButton(danger: true))
                 }
+                Button("Delete account…") { deleting = true }
+                    .buttonStyle(QuietButton(danger: true))
+                    .accessibilityHint("Removes your account and everything in it from the server")
             }
         }
     }
@@ -456,6 +465,10 @@ struct SettingsView: View {
                 Text("Correspondent \(version) (\(build))").font(Typeface.ui.font(14.5)).foregroundStyle(theme.ink)
                 Button("Source") { openURL(URL(string: "https://github.com/arenzana/correspondent")!) }
                     .font(Typeface.ui.font(14.5)).tint(theme.accent).buttonStyle(.plain).foregroundStyle(theme.accent)
+                if let server = app.account?.server {
+                    Button("Privacy") { openURL(Client.privacyURL(server)) }
+                        .font(Typeface.ui.font(14.5)).tint(theme.accent).buttonStyle(.plain).foregroundStyle(theme.accent)
+                }
             }
         }
     }
@@ -627,4 +640,84 @@ struct OPMLFile: FileDocument {
     init(data: Data) { self.data = data }
     init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+}
+
+/// Deletes the account, as Settings › Account › Delete account on the web:
+/// confirmed with the username and the password (or the access code it was
+/// opened with), since a device left signed in shouldn't be enough.
+struct DeleteAccountSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @State private var username = ""
+    @State private var secret = ""
+    @State private var useCode = false
+    @State private var busy = false
+    @State private var message = ""
+
+    private var name: String { app.account?.username ?? "" }
+    private var confirmed: Bool { username.trimmingCharacters(in: .whitespaces).lowercased() == name.lowercased() && !secret.isEmpty }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Delete account").font(Typeface.read.font(26, weight: 560, opsz: 36)).foregroundStyle(theme.ink)
+                Text("This removes your account from \(app.account?.server.host() ?? "the server") with everything in it: feeds, articles, starred and read history, settings, keys, passkeys, signed-in devices and tokens. It can't be undone.")
+                    .font(Typeface.ui.font(15)).foregroundStyle(theme.slate)
+                Text("Type your username, \(name), and your \(useCode ? "access code" : "password") to confirm.")
+                    .font(Typeface.ui.font(14.5)).foregroundStyle(theme.ink)
+                TextField("Username", text: $username)
+                    .accessibilityLabel("Username")
+                    .textContentType(.username)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .modifier(FieldStyle())
+                Group {
+                    if useCode {
+                        TextField("Access code", text: $secret).autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                    } else {
+                        SecureField("Password", text: $secret).textContentType(.password)
+                    }
+                }
+                .accessibilityLabel(useCode ? "Access code" : "Password")
+                .modifier(FieldStyle())
+                Button(useCode ? "Use your password" : "Use an access code") { useCode.toggle(); secret = "" }
+                    .font(Typeface.ui.font(13.5)).foregroundStyle(theme.slate).buttonStyle(.plain)
+                if !message.isEmpty {
+                    Text(message).font(Typeface.ui.font(14)).foregroundStyle(theme.danger)
+                }
+                HStack(spacing: 10) {
+                    Button(busy ? "Deleting…" : "Delete my account", role: .destructive, action: delete)
+                        .buttonStyle(QuietButton(danger: true)).disabled(busy || !confirmed)
+                    Button("Cancel") { dismiss() }.buttonStyle(QuietButton())
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: 480, alignment: .leading)
+        }
+        .background(theme.sheet)
+        .onAppear { useCode = app.me?.demo == true }
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 420)
+        #endif
+    }
+
+    private func delete() {
+        busy = true
+        message = ""
+        Task {
+            do {
+                try await app.deleteAccount(password: useCode ? "" : secret, code: useCode ? secret : nil)
+                dismiss()
+            } catch {
+                message = error.localizedDescription
+                busy = false
+            }
+        }
+    }
 }

@@ -163,11 +163,11 @@ final class AppModel {
         Task { await syncOffline() }
     }
 
-    func signIn(server typed: String, username: String, password: String) async throws {
+    func signIn(server typed: String, username: String, password: String, code: String? = nil) async throws {
         guard let server = Client.serverURL(typed) else {
             throw APIError(status: 0, message: "Type the address of your Correspondent server, like rss.example.org.")
         }
-        let (token, user) = try await Client.signIn(server: server, username: username, password: password, device: Self.deviceName)
+        let (token, user) = try await Client.signIn(server: server, username: username, password: password, code: code, device: Self.deviceName)
         let account = Account(server: server, username: user)
         try account.save(token: token)
         start(account: account, token: token)
@@ -182,6 +182,20 @@ final class AppModel {
         // token still lets it ask.
         if let device = Notifications.shared.token { try? await client?.unregisterDevice(device) }
         try? await client?.signOut()
+        await forgetDevice()
+    }
+
+    /// Deletes the account on the server, confirmed with the password or
+    /// the access code, then leaves nothing of it on this device.
+    func deleteAccount(password: String, code: String?) async throws {
+        guard let client, let account else { return }
+        try await client.deleteAccount(username: account.username, password: password, code: code)
+        await forgetDevice()
+    }
+
+    /// Clears the signed-in account from this device: token, offline copy,
+    /// queued changes and what's on screen.
+    private func forgetDevice() async {
         account?.forget()
         await offline?.clear()
         await outbox?.clear()

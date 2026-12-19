@@ -2,13 +2,18 @@ import SwiftUI
 import CorrespondentKit
 
 /// Sign in to a Correspondent server, as the web's login page. The password
-/// is exchanged for a token for this device and never kept.
+/// (or an access code an admin made, behind a quiet link) is exchanged for a
+/// token for this device and never kept.
 struct SignInView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.theme) private var theme
-    @State private var server = ""
+    @Environment(\.openURL) private var openURL
+    /// The main server is filled in; people running their own change it.
+    @State private var server = SignInView.defaultServer
     @State private var username = ""
     @State private var password = ""
+    @State private var useCode = false
+    @State private var code = ""
     @State private var busy = false
     @State private var message = ""
 
@@ -32,13 +37,30 @@ struct SignInView: View {
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
                     #endif
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Password").font(Typeface.ui.font(13.5, weight: 600)).foregroundStyle(theme.ink)
-                    SecureField("", text: $password)
-                        .accessibilityLabel("Password")
-                        .textContentType(.password)
-                        .modifier(FieldStyle())
-                        .onSubmit(submit)
+                if useCode {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Access code").font(Typeface.ui.font(13.5, weight: 600)).foregroundStyle(theme.ink)
+                        // Visible as typed: a long code is easier to check than to type blind.
+                        TextField("", text: $code)
+                            .accessibilityLabel("Access code")
+                            .textContentType(.oneTimeCode)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .font(.system(size: 15, design: .monospaced))
+                            .modifier(FieldStyle())
+                            .onSubmit(submit)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Password").font(Typeface.ui.font(13.5, weight: 600)).foregroundStyle(theme.ink)
+                        SecureField("", text: $password)
+                            .accessibilityLabel("Password")
+                            .textContentType(.password)
+                            .modifier(FieldStyle())
+                            .onSubmit(submit)
+                    }
                 }
 
                 Button(action: submit) {
@@ -47,12 +69,28 @@ struct SignInView: View {
                         .background(RoundedRectangle(cornerRadius: 6).fill(theme.accent))
                 }
                 .buttonStyle(.plain)
-                .disabled(busy || server.isEmpty || username.isEmpty || password.isEmpty)
+                .disabled(busy || server.isEmpty || username.isEmpty || (useCode ? code : password).isEmpty)
+
+                HStack {
+                    Button(useCode ? "Use your password" : "Use an access code") {
+                        useCode.toggle()
+                        message = ""
+                    }
+                    Spacer()
+                    Button("Privacy") {
+                        openURL(Client.privacyURL(Client.serverURL(server) ?? Client.serverURL(Self.defaultServer)!))
+                    }
+                }
+                .font(Typeface.ui.font(13.5))
+                .foregroundStyle(theme.slate)
+                .buttonStyle(.plain)
 
                 if !message.isEmpty {
                     Text(message).font(Typeface.ui.font(14)).foregroundStyle(theme.danger)
                 }
-                Text("Your password is used once, to get a token for this device. You can revoke it in Settings → Account on the web.")
+                Text(useCode
+                     ? "An access code is made by the server's admin, for one account. Revoking it signs this device out."
+                     : "Your password is used once, to get a token for this device. You can revoke it in Settings → Account on the web.")
                     .font(Typeface.ui.font(13)).foregroundStyle(theme.slate)
             }
             .frame(maxWidth: 420)
@@ -62,6 +100,8 @@ struct SignInView: View {
         }
         .background(theme.fog)
     }
+
+    static let defaultServer = "rss.arenzana.org"
 
     private func field(_ label: String, text: Binding<String>, prompt: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -77,7 +117,7 @@ struct SignInView: View {
         message = ""
         Task {
             do {
-                try await app.signIn(server: server, username: username, password: password)
+                try await app.signIn(server: server, username: username, password: password, code: useCode ? code : nil)
             } catch {
                 message = error.localizedDescription
             }

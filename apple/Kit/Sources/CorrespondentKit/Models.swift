@@ -346,6 +346,8 @@ public struct Me: Codable, Sendable {
     public var aiAvailable: Bool?
     /// An app password is set, for Reeder and other FreshRSS-compatible apps.
     public var hasApiPassword: Bool?
+    /// A shared demo account (App Review): it keeps no keys, reset nightly.
+    public var demo: Bool?
 
     public struct Setup: Codable, Sendable {
         public var provider: String?

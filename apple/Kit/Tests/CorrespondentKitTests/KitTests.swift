@@ -61,6 +61,26 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
         #expect(FakeServer.seen.last?.value(forHTTPHeaderField: "Authorization") == "Bearer corr_abc")
     }
 
+    @Test func signsInWithAnAccessCodeAndDeletesTheAccount() async throws {
+        FakeServer.routes = [
+            "POST /api/v1/tokens/login": (200, #"{"token":"corr_code","username":"appreview"}"#),
+            "DELETE /api/v1/account": (204, ""),
+        ]
+        FakeServer.seen = []
+        let (token, user) = try await Client.signIn(server: server, username: "appreview", code: "k7mq-3xhz", device: "iPhone", session: FakeServer.session())
+        #expect(token == "corr_code" && user == "appreview")
+        let login = try JSONSerialization.jsonObject(with: FakeServer.seen[0].httpBody ?? Data()) as? [String: String]
+        #expect(login?["code"] == "k7mq-3xhz" && login?["password"] == nil)
+
+        let c = Client(server: server, token: token, session: FakeServer.session())
+        try await c.deleteAccount(username: "appreview", code: "k7mq-3xhz")
+        let del = FakeServer.seen[1]
+        let body = try JSONSerialization.jsonObject(with: del.httpBody ?? Data()) as? [String: String]
+        #expect(del.httpMethod == "DELETE" && del.url?.path() == "/api/v1/account")
+        #expect(body == ["username": "appreview", "code": "k7mq-3xhz"])
+        #expect(Client.privacyURL(server).absoluteString == "https://rss.example.org/privacy")
+    }
+
     @Test func listsAndExplainsRefusals() async throws {
         FakeServer.routes = [
             "GET /api/v1/entries": (200, #"{"entries":[{"id":"1793","feedId":7,"title":"Hello","publishedAt":1790000000,"read":false}],"cursor":"c1"}"#),
