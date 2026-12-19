@@ -8,6 +8,8 @@
 //	correspondent user role <username> admin|user
 //	correspondent invite [-admin] [-public-url URL]  (a one-time link for a new account)
 //	correspondent demo <username>              (subscribe to a starter set of feeds)
+//	correspondent appreview [username]         (the App Review demo account: sample feeds, reset nightly)
+//	correspondent access-code <username> [-days N] [-note TEXT]  (a code that signs in to that account)
 //	correspondent import-freshrss <username> -opml feeds.opml.xml [-starred starred.json] [-subscriptions subs.json]
 //
 // FreshRSS migration (see docs/migration.md):
@@ -23,6 +25,8 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
@@ -41,6 +45,7 @@ import (
 
 	"github.com/arenzana/correspondent/internal/api"
 	"github.com/arenzana/correspondent/internal/apns"
+	"github.com/arenzana/correspondent/internal/demo"
 	"github.com/arenzana/correspondent/internal/extract"
 	"github.com/arenzana/correspondent/internal/fetch"
 	"github.com/arenzana/correspondent/internal/greader"
@@ -81,6 +86,8 @@ func run(log *slog.Logger, args []string) error {
 	imageCache := fs.Int("image-cache-mb", envInt("CORRESPONDENT_IMAGE_CACHE_MB", 512), "disk space for proxied images (0 = load images directly from their sites)")
 	publicURL := fs.String("public-url", os.Getenv("CORRESPONDENT_PUBLIC_URL"), "the https address readers use (enables passkeys; used in invite links)")
 	inviteAdmin := fs.Bool("admin", false, "invite: the new account is an admin")
+	codeDays := fs.Int("days", 0, "access-code: days until the code expires (0 = never)")
+	codeNote := fs.String("note", "", "access-code: who the code is for, shown to admins")
 	noPoll := fs.Bool("no-poll", os.Getenv("CORRESPONDENT_NO_POLL") == "1", "serve without polling feeds (used during migration)")
 	exportPath := fs.String("export", "", "migrate import: FreshRSS SQLite export")
 	sysConfig := fs.String("system-config", "", "migrate import: FreshRSS data/config.php")
@@ -240,6 +247,31 @@ func run(log *slog.Logger, args []string) error {
 		}
 		fmt.Printf("%s/#/invite/%s\n(valid for 7 days, once)\n", base, token)
 		return nil
+	case "appreview":
+		// The account Apple's App Review signs in to with an access code.
+		name := "appreview"
+		if len(positional) == 1 {
+			name = positional[0]
+		}
+		return appReview(ctx, log, st, ing, name)
+	case "access-code":
+		if len(positional) != 1 {
+			return errors.New("usage: correspondent access-code <username> [-days N] [-note TEXT]")
+		}
+		id, err := st.UserIDByName(ctx, positional[0])
+		if err != nil {
+			return fmt.Errorf("user %q: %w", positional[0], err)
+		}
+		code, info, err := st.CreateAccessCode(ctx, id, *codeNote, 0, time.Duration(*codeDays)*24*time.Hour)
+		if err != nil {
+			return err
+		}
+		expires := "never expires"
+		if info.ExpiresAt != 0 {
+			expires = "expires " + time.Unix(info.ExpiresAt, 0).UTC().Format("2 Jan 2006")
+		}
+		fmt.Printf("%s\n(for %s; %s; shown once, revoke it in Admin)\n", code, info.Username, expires)
+		return nil
 	case "backup":
 		if len(positional) != 1 {
 			return errors.New("usage: correspondent backup <file>")
@@ -287,7 +319,7 @@ func run(log *slog.Logger, args []string) error {
 		if len(positional) != 1 {
 			return errors.New("usage: correspondent demo <username>")
 		}
-		return demo(ctx, st, ing, positional[0])
+		return starter(ctx, st, ing, positional[0])
 	case "import-freshrss":
 		if len(positional) != 1 || *opmlPath == "" {
 			return errors.New("usage: correspondent import-freshrss <username> -opml FILE [-starred FILE] [-subscriptions FILE]")
@@ -304,6 +336,8 @@ func serve(ctx context.Context, log *slog.Logger, st *store.Store, ing *ingest.S
 	notifier := &push.Notifier{Store: st, Log: log, APNS: appleNotifications(log)}
 	a := &api.API{Store: st, Ingest: ing, Log: log, Secure: secure, Limiter: limiter, ClientIP: ip, Push: notifier, Images: images,
 		Keyring: keyring, AITransport: ing.Fetch.Transport(), WebAuthn: wa, DataDir: dataDir, PublicURL: publicURL, Integrations: integ}
+	demos := &demo.Service{Store: st, Ingest: ing, Log: log}
+	a.ResetDemo = demos.Reset
 	ing.AIFor = a.AIForApps
 	ing.Notify = a.Notify
 	ing.OnNewEntries = notifier.NewArticles
@@ -325,6 +359,7 @@ func serve(ctx context.Context, log *slog.Logger, st *store.Store, ing *ingest.S
 		go pruneImages(ctx, log, images)
 	}
 	go sweepAudio(ctx, log, a)
+	go demos.Nightly(ctx)
 	go integ.Run(ctx)
 	if poll {
 		go ing.Run(ctx)
@@ -475,9 +510,39 @@ func readPassword() (string, error) {
 	return pw, nil
 }
 
-// demo subscribes a user to a small, varied starter set so the reader has
+// appReview makes (or brings back) a demo account for App Review: no
+// password anyone knows, sample feeds, reset every night. Its access code
+// is made separately, in Admin or with access-code.
+func appReview(ctx context.Context, log *slog.Logger, st *store.Store, ing *ingest.Service, name string) error {
+	id, err := st.UserIDByName(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		buf := make([]byte, 32)
+		if _, err := rand.Read(buf); err != nil {
+			return err
+		}
+		// The password is thrown away: the account opens only with a code.
+		if id, err = st.CreateUser(ctx, name, base64.RawURLEncoding.EncodeToString(buf)); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	if err := st.SetDemo(ctx, id, true); err != nil {
+		return err
+	}
+	d := &demo.Service{Store: st, Ingest: ing, Log: log}
+	if err := d.Reset(ctx, id); err != nil {
+		return err
+	}
+	feeds, _ := st.Feeds(ctx, id)
+	fmt.Printf("%s is a demo account with %d sample feeds, reset nightly at %02d:00 UTC.\n", name, len(feeds), demo.ResetHour)
+	fmt.Printf("Next: make its access code in Admin › Access codes, or run: correspondent access-code %s -note \"App Review\"\n", name)
+	return nil
+}
+
+// starter subscribes a user to a small, varied starter set so the reader has
 // something to show on a fresh install.
-func demo(ctx context.Context, st *store.Store, ing *ingest.Service, username string) error {
+func starter(ctx context.Context, st *store.Store, ing *ingest.Service, username string) error {
 	uid, err := st.UserIDByName(ctx, username)
 	if err != nil {
 		return fmt.Errorf("user %q: %w", username, err)
