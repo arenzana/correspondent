@@ -1,0 +1,157 @@
+# App Store readiness
+
+What App Review needs from Correspondent, and what to paste into App Store
+Connect. The app record is "Correspondent: The RSS Reader" (ASC app id
+6827581724).
+
+Real readers sign in with a password or a passkey, on a server they choose.
+Apple's reviewers can't be given a passkey and shouldn't get a real
+password, so they get an **access code** for a **demo account**:
+
+- **Access code:** made by an admin in Admin › Access codes (or with
+  `correspondent access-code`), bound to one account, 28 random characters,
+  shown once and stored hashed, optional expiry, last use shown, revocable.
+  Revoking it signs out every session and app token it opened. Attempts are
+  throttled per address like passwords (10 failures in 10 minutes). The
+  sign-in screen (web and apps) keeps it behind a quiet "Use an access code".
+- **Demo account `appreview`:** has no password anyone knows, follows nine
+  public feeds (technology, science, design, culture) with five unread
+  articles each and a few starred, and goes back to exactly that state every
+  night at 04:00 UTC (or on Admin › Accounts › Reset to samples). Because
+  whoever holds the code shares it, it can't keep AI or read-aloud keys,
+  integrations, an app password, API tokens or passkeys, and follows at most
+  25 feeds. That also bounds its storage, and since AI only ever runs on a
+  reader's own key, it costs nothing in AI.
+- **Delete account** is in Settings › Account on the web and in the apps
+  (Guideline 5.1.1(v)). It asks for the username and the password or access
+  code, then removes the account with its feeds, articles, history, settings,
+  keys, passkeys, devices and tokens. The last admin can't delete
+  themselves. For the demo account, Delete account empties it and signs out
+  but keeps the account and its code, so the next review still works; the
+  samples come back that night.
+- **Privacy policy** at `https://rss.arenzana.org/privacy`, served by the
+  server as plain HTML, describing what the code really stores.
+
+## Before submitting (Isma)
+
+1. Release and deploy a version with these changes (the usual tag → Image
+   workflow → nuremberg flow). Migration `0018_access_codes.sql` runs on start.
+2. In `/home/isma/correspondent/compose.yaml` on nuremberg, set
+   `CORRESPONDENT_PRIVACY_CONTACT` to the address that should answer privacy
+   questions (an email or a link), then `docker compose up -d`. Without it,
+   /privacy says to ask whoever runs the server. Open
+   https://rss.arenzana.org/privacy and read it once.
+3. Make the review account (fetches the nine sample feeds, about 10 s):
+
+   ```sh
+   docker compose exec correspondent /correspondent appreview
+   ```
+
+4. Make its code in Admin › Access codes: account `appreview`, note
+   "App Review", expiry 90 days. Copy it from the box (it's shown once).
+   If you'd rather keep it, save it in 1Password (vault `infra`, e.g. item
+   "Correspondent App Review") and paste it from there; never commit it.
+5. Sign in once yourself with the code, on the iPhone build: server
+   `rss.arenzana.org` (already filled in), username `appreview`, "Use an
+   access code". Check Unread, Starred, an article, Settings, then sign out.
+6. Fill in App Store Connect with the sections below and submit.
+7. After approval, revoke the code if you like (Admin › Access codes ›
+   Revoke) and make a new one before the next submission. It shows when it
+   was last used, so you can see whether review signed in.
+
+## App Review Information
+
+**Sign-in required:** yes.
+
+| Field | Value |
+|---|---|
+| User name | `appreview` |
+| Password | `<ACCESS CODE FROM ADMIN › ACCESS CODES>` |
+
+**Notes:**
+
+> Correspondent is a feed (RSS) reader. Readers normally sign in with a
+> password or a passkey on their own Correspondent server; passkeys can't be
+> shared with App Review, so we made you an access code for a demo account.
+>
+> To sign in: the Server field is already filled in with rss.arenzana.org.
+> Enter the username "appreview", tap "Use an access code" below the Sign in
+> button, and enter the code above as the access code. Codes aren't case
+> sensitive and the dashes are optional.
+>
+> The demo account follows nine public feeds and is reset to the same state
+> every night. Things to try: the Unread and Starred lists, opening an
+> article, starring it, adding a feed (Add feed, then a site's address,
+> such as sixcolors.com), and Settings.
+>
+> Account deletion: Settings › Account › Delete account. On the demo account
+> it removes everything in it and signs you out, but leaves the account and
+> the code working so later reviews can sign in again; its sample feeds come
+> back overnight. On any other account it deletes the account itself.
+>
+> Accounts are created by invitation from the server's admin; there is no
+> public sign-up and no purchase of any kind. AI features use only a key the
+> reader adds themselves and are off by default. The privacy policy is at
+> https://rss.arenzana.org/privacy.
+
+**Contact information:** your name, phone and email (not stored here).
+
+## Privacy policy URL
+
+`https://rss.arenzana.org/privacy` (App Information › Privacy Policy URL,
+and the same in the app: sign-in screen and Settings › About).
+
+## App Privacy ("nutrition label")
+
+Tracking: **No.** The app and server use no advertising identifiers, no
+third-party analytics or SDKs, and share nothing with data brokers.
+
+Data collected (all **linked to the user**, all **not used for tracking**,
+purpose **App Functionality** only):
+
+| Category › Type | Collected? | Why |
+|---|---|---|
+| Contact Info (name, email, phone, address) | No | Accounts have only a username |
+| Health & Fitness, Financial Info, Sensitive Info, Contacts | No | |
+| Location › Precise Location | No | |
+| Location › Coarse Location | **Yes** | Only if the reader picks the Sun theme and allows location: rounded to about 11 km and saved in their settings to know local sunset |
+| User Content › Other User Content | **Yes** | Feeds, folders, saved searches, starred and read state, settings |
+| Browsing History | **Yes** | Which articles (from websites outside the app) the reader has read or starred, kept so every device agrees |
+| Search History | No | Saved searches are user content above; typed searches aren't kept |
+| Identifiers › User ID | **Yes** | The username |
+| Identifiers › Device ID | **Yes** | The push token Apple gives the app, kept only to send that device notifications the reader turned on |
+| Purchases | No | |
+| Usage Data (product interaction, advertising data) | No | Only a "last active" time per signed-in device, shown to the reader; not analytics |
+| Diagnostics (crash data, performance) | No | The app collects none; Apple's own crash reporting, if the reader opts in, is Apple's |
+| Other Data | **Yes** | Keys and service details the reader adds (their own AI or read-aloud key, integrations), stored encrypted |
+
+Optional answers ASC asks per type: none of the above is used for
+third-party advertising, developer advertising, analytics or product
+personalization. If ASC asks whether a type is optional for the user,
+Coarse Location, Device ID and Other Data are; the rest are needed for the
+app to work.
+
+## Other questions App Store Connect asks
+
+- **Export compliance:** the app sets `ITSAppUsesNonExemptEncryption = NO`
+  (HTTPS only), so no documentation is needed.
+- **Content rights:** the app shows feeds the reader subscribes to; it ships
+  with no third-party content. The demo account's sample feeds are public RSS
+  feeds read as feeds.
+- **Age rating:** your call. The app displays articles from whatever feeds a
+  reader follows, rendered in a web view, which ASC may treat as
+  unrestricted web access. Answer the questionnaire
+  honestly; the sample feeds are ordinary news, science and design sites.
+- **Sign in with Apple** isn't required (Guideline 4.8 applies to apps that
+  use third-party or social sign-in; Correspondent has only its own accounts).
+- **Distribution:** TestFlight stays internal for now. An Unlisted App Store
+  listing is the next step if you want to share the app beyond TestFlight;
+  this setup makes that review the same as any other.
+
+## Keeping it working
+
+- The code expires after the period you chose: make a new one before each
+  submission, or choose "Never" and revoke it by hand.
+- `correspondent appreview` is safe to run again: it resets the account and
+  keeps its codes.
+- If a sample feed dies, edit `Samples` in `internal/demo/demo.go`.
