@@ -64,7 +64,7 @@ func TestReset(t *testing.T) {
 	}
 	unread, _, _ := st.EntryIDs(ctx, store.Filter{UserID: review, State: store.StateUnread})
 	starred, _, _ := st.EntryIDs(ctx, store.Filter{UserID: review, State: store.StateStarred})
-	if len(unread) != Unread || len(starred) != 4 {
+	if len(unread) != 2*Unread || len(starred) != 1 {
 		t.Fatalf("%d unread, %d starred", len(unread), len(starred))
 	}
 	if _, err := st.SessionUser(ctx, session, "web"); err != nil {

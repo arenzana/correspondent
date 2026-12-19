@@ -26,13 +26,13 @@ var Samples = []Feed{
 	{"Science", "https://www.nasa.gov/feed/"},
 	{"Design", "https://www.smashingmagazine.com/feed/"},
 	{"Design", "https://alistapart.com/main/feed/"},
-	{"Culture", "https://kottke.org/feed/json"},
+	{"Culture", "https://feeds.kottke.org/main"},
 	{"Culture", "https://www.theverge.com/rss/index.xml"},
 }
 
-// Unread is how many of the newest articles stay unread; older ones are
-// marked read, as a reader keeping up would have them.
-const Unread = 40
+// Unread is how many of each feed's newest articles stay unread; older ones
+// are marked read, as a reader keeping up would have them.
+const Unread = 5
 
 // Subscriber subscribes and fetches a feed at once (ingest.Service).
 type Subscriber interface {
@@ -70,26 +70,31 @@ func (s *Service) Reset(ctx context.Context, userID int64) error {
 	return s.livedIn(ctx, userID)
 }
 
-// livedIn leaves the newest Unread articles unread, marks older ones read and stars a few recent ones, so every
-// list in the app has something in it.
+// livedIn leaves each feed's newest Unread articles unread, marks older
+// ones read and stars a few, so every list in the app has something in it.
 func (s *Service) livedIn(ctx context.Context, userID int64) error {
-	ids, _, err := s.Store.EntryIDs(ctx, store.Filter{UserID: userID, Limit: 2000})
+	feeds, err := s.Store.Feeds(ctx, userID)
 	if err != nil {
 		return err
 	}
-	// A first fetch leaves only the newest few of each feed unread.
-	if _, err := s.Store.SetState(ctx, userID, "unread", ids[:min(len(ids), Unread)]); err != nil {
-		return err
-	}
-	if len(ids) > Unread {
-		if _, err := s.Store.SetState(ctx, userID, "read", ids[Unread:]); err != nil {
+	var star []int64
+	for i, f := range feeds {
+		ids, _, err := s.Store.EntryIDs(ctx, store.Filter{UserID: userID, FeedID: f.ID, Limit: 2000})
+		if err != nil {
 			return err
 		}
-	}
-	var star []int64
-	for _, i := range []int{1, 4, 9, Unread + 2} {
-		if i < len(ids) {
-			star = append(star, ids[i])
+		// A first fetch leaves only the newest few of each feed unread.
+		if _, err := s.Store.SetState(ctx, userID, "unread", ids[:min(len(ids), Unread)]); err != nil {
+			return err
+		}
+		if len(ids) > Unread {
+			if _, err := s.Store.SetState(ctx, userID, "read", ids[Unread:]); err != nil {
+				return err
+			}
+		}
+		// One starred article in every other feed: one unread, the next read.
+		if i%2 == 0 && len(ids) > 1 {
+			star = append(star, ids[min(len(ids)-1, 1+(i/2)%2*Unread)])
 		}
 	}
 	_, err = s.Store.SetState(ctx, userID, "star", star)
