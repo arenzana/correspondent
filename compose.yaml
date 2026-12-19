@@ -24,6 +24,7 @@ services:
       # The https address readers use, e.g. https://rss.example.org: turns on
       # passkeys and goes into invitation links.
       CORRESPONDENT_PUBLIC_URL: ${CORRESPONDENT_PUBLIC_URL:-}
+      CORRESPONDENT_PRIVACY_CONTACT: ${CORRESPONDENT_PRIVACY_CONTACT:-}
     secrets:
       - password
       - api_password

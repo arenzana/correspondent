@@ -131,3 +131,22 @@ func TestImageProxyRoute(t *testing.T) {
 		t.Errorf("unproxied CSP: %s", csp)
 	}
 }
+
+func TestPrivacyPage(t *testing.T) {
+	srv := newServer(t, true)
+	r := get(t, srv.URL+"/privacy")
+	b, _ := io.ReadAll(r.Body)
+	page := string(b)
+	if r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/html") {
+		t.Fatalf("privacy: %d %s", r.StatusCode, r.Header.Get("Content-Type"))
+	}
+	// Plain HTML, served by the server itself, under the page policy.
+	for _, want := range []string{"<h1>Privacy</h1>", "Delete account", "no tracking", "about 11 km", "Ask the person who runs this server"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("privacy page lacks %q", want)
+		}
+	}
+	if strings.Contains(page, "<script") || r.Header.Get("Content-Security-Policy") == "" {
+		t.Error("privacy page has a script or no CSP")
+	}
+}

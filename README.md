@@ -122,6 +122,7 @@ docker compose exec correspondent /correspondent version
 | `CORRESPONDENT_NO_POLL` | | `1` to serve without fetching feeds (used during migration) |
 | `CORRESPONDENT_IMAGE_CACHE_MB` | `512` | Disk for proxied images; `0` turns the image proxy off and images load straight from their sites |
 | `CORRESPONDENT_PUBLIC_URL` | | The https address readers use; turns on passkeys (they're bound to it) and appears in invitation links |
+| `CORRESPONDENT_PRIVACY_CONTACT` | | Who answers privacy questions (an email address or a link), shown on the server's `/privacy` page |
 | `CORRESPONDENT_INTEGRATIONS_ALLOW` | | Comma-separated CIDRs of your own networks that readers' integrations may reach, such as a tailnet's `100.64.0.0/10`, for a Wallabag or Linkding there; also allows `http://` addresses. Feeds stay blocked from private networks |
 | `CORRESPONDENT_TYPESAFE_KEY` | | A TypeSafe API key (or `CORRESPONDENT_TYPESAFE_KEY_FILE`, a file holding it): Jev also finds website material at new articles' ends. Usually two to four questions of about 500 tokens each per new article; without a key, rules alone tidy articles |
 | `CORRESPONDENT_INSECURE_COOKIES` | | `1` to allow plain HTTP (development only) |
@@ -179,13 +180,27 @@ is kept), delete one with all its data, see the server's health, and test,
 rebuild or remove shared parsers. The last admin can't be removed.
 
 Readers can add passkeys in Settings → Account and sign in with Face ID or
-Touch ID (set `CORRESPONDENT_PUBLIC_URL`), change their password, and sign
-out other devices. From the command line:
+Touch ID (set `CORRESPONDENT_PUBLIC_URL`), change their password, sign
+out other devices, and delete their account with everything in it. From the
+command line:
 
 ```sh
 docker compose exec correspondent /correspondent invite [-admin] [-public-url https://rss.example.org]
 docker compose exec correspondent /correspondent user role <username> admin
 ```
+
+**Access codes** let someone into one account without its password or
+passkeys, for example Apple's App Review. An admin makes them in Admin ›
+Access codes (or `correspondent access-code <username> [-days N]`): each is
+long and random, shown once, stored hashed, may expire, shows when it was
+last used, and revoking it signs out everything it opened. On the sign-in
+page, web or app, they sit behind "Use an access code".
+
+**Demo accounts** are shared through an access code, so they keep no keys,
+passwords, passkeys or connections, and follow at most 25 feeds.
+`correspondent appreview` makes one with sample feeds; it goes back to that
+state every night at 04:00 UTC. The server's privacy policy is at `/privacy`.
+See [docs/APP-STORE.md](docs/APP-STORE.md).
 
 ## Migrating from FreshRSS
 

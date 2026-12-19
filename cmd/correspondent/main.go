@@ -335,7 +335,8 @@ func serve(ctx context.Context, log *slog.Logger, st *store.Store, ing *ingest.S
 	limiter := ratelimit.New(10, 10*time.Minute)
 	notifier := &push.Notifier{Store: st, Log: log, APNS: appleNotifications(log)}
 	a := &api.API{Store: st, Ingest: ing, Log: log, Secure: secure, Limiter: limiter, ClientIP: ip, Push: notifier, Images: images,
-		Keyring: keyring, AITransport: ing.Fetch.Transport(), WebAuthn: wa, DataDir: dataDir, PublicURL: publicURL, Integrations: integ}
+		Keyring: keyring, AITransport: ing.Fetch.Transport(), WebAuthn: wa, DataDir: dataDir, PublicURL: publicURL, Integrations: integ,
+		PrivacyContact: os.Getenv("CORRESPONDENT_PRIVACY_CONTACT")}
 	demos := &demo.Service{Store: st, Ingest: ing, Log: log}
 	a.ResetDemo = demos.Reset
 	ing.AIFor = a.AIForApps

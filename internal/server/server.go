@@ -50,6 +50,7 @@ func New(st *store.Store, a *api.API, g *greader.Server, images http.Handler, ui
 		w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("GET /manifest.webmanifest", a.Manifest)
+	mux.HandleFunc("GET /privacy", a.Privacy)
 	mux.Handle("/", spa(ui))
 	return headers(mux, cspFor(images != nil), secure)
 }

@@ -64,6 +64,9 @@ type API struct {
 	PublicURL string
 	// Integrations sends articles to readers' services; nil turns them off.
 	Integrations *integrations.Service
+	// PrivacyContact is who answers privacy questions about this server
+	// (an email address or a link), shown on /privacy.
+	PrivacyContact string
 	// ResetDemo puts a demo account back to its sample state (admin's
 	// "Reset now"); nil turns that off.
 	ResetDemo func(ctx context.Context, userID int64) error
