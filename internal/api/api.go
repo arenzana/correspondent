@@ -64,6 +64,9 @@ type API struct {
 	PublicURL string
 	// Integrations sends articles to readers' services; nil turns them off.
 	Integrations *integrations.Service
+	// ResetDemo puts a demo account back to its sample state (admin's
+	// "Reset now"); nil turns that off.
+	ResetDemo func(ctx context.Context, userID int64) error
 
 	hub        hub
 	ceremonies ceremonies
@@ -78,12 +81,12 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/me", a.auth(a.me))
 	mux.HandleFunc("GET /api/v1/sessions", a.auth(a.sessions))
 	mux.HandleFunc("GET /api/v1/tokens", a.auth(a.tokens))
-	mux.HandleFunc("POST /api/v1/tokens", a.session(a.createToken))
+	mux.HandleFunc("POST /api/v1/tokens", a.session(a.noDemo(a.createToken)))
 	mux.HandleFunc("DELETE /api/v1/tokens/{id}", a.session(a.revokeToken))
 	mux.HandleFunc("POST /api/v1/tokens/login", a.tokenLogin)
 	mux.HandleFunc("DELETE /api/v1/tokens/current", a.auth(a.revokeCurrentToken))
 	mux.HandleFunc("DELETE /api/v1/sessions/{id}", a.session(a.endSession))
-	mux.HandleFunc("PUT /api/v1/password", a.session(a.changePassword))
+	mux.HandleFunc("PUT /api/v1/password", a.session(a.noDemo(a.changePassword)))
 	mux.HandleFunc("GET /api/v1/invites/{token}", a.invite)
 	mux.HandleFunc("POST /api/v1/invites/{token}", a.acceptInvite)
 	mux.HandleFunc("GET /api/v1/admin/accounts", a.admin(a.adminAccounts))
@@ -92,6 +95,10 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/v1/admin/accounts/{id}", a.admin(a.updateAccount))
 	mux.HandleFunc("POST /api/v1/admin/accounts/{id}/reset", a.admin(a.resetLink))
 	mux.HandleFunc("DELETE /api/v1/admin/accounts/{id}", a.admin(a.deleteAccount))
+	mux.HandleFunc("POST /api/v1/admin/accounts/{id}/demo-reset", a.admin(a.adminResetDemo))
+	mux.HandleFunc("POST /api/v1/admin/access-codes", a.admin(a.adminCreateAccessCode))
+	mux.HandleFunc("DELETE /api/v1/admin/access-codes/{id}", a.admin(a.adminRevokeAccessCode))
+	mux.HandleFunc("DELETE /api/v1/account", a.auth(a.deleteOwnAccount))
 	mux.HandleFunc("GET /api/v1/admin/server", a.admin(a.adminServer))
 	mux.HandleFunc("GET /api/v1/admin/parsers", a.admin(a.adminParsers))
 	mux.HandleFunc("POST /api/v1/admin/parsers/{id}/test", a.admin(a.testParser))
@@ -101,20 +108,20 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/session/passkey", a.passkeyLoginBegin)
 	mux.HandleFunc("POST /api/v1/session/passkey/finish", a.passkeyLoginFinish)
 	mux.HandleFunc("GET /api/v1/passkeys", a.auth(a.passkeys))
-	mux.HandleFunc("POST /api/v1/passkeys", a.session(a.passkeyRegisterBegin))
-	mux.HandleFunc("POST /api/v1/passkeys/finish", a.session(a.passkeyRegisterFinish))
+	mux.HandleFunc("POST /api/v1/passkeys", a.session(a.noDemo(a.passkeyRegisterBegin)))
+	mux.HandleFunc("POST /api/v1/passkeys/finish", a.session(a.noDemo(a.passkeyRegisterFinish)))
 	mux.HandleFunc("PATCH /api/v1/passkeys/{id}", a.session(a.renamePasskey))
 	mux.HandleFunc("DELETE /api/v1/passkeys/{id}", a.session(a.deletePasskey))
 	mux.HandleFunc("PUT /api/v1/prefs", a.auth(a.putPrefs))
 	mux.HandleFunc("PATCH /api/v1/prefs", a.auth(a.patchPrefs))
-	mux.HandleFunc("PUT /api/v1/api-password", a.session(a.putAPIPassword))
+	mux.HandleFunc("PUT /api/v1/api-password", a.session(a.noDemo(a.putAPIPassword)))
 	mux.HandleFunc("GET /api/v1/tree", a.auth(a.tree))
 	mux.HandleFunc("GET /api/v1/entries", a.auth(a.entries))
 	mux.HandleFunc("GET /api/v1/entries/{id}", a.auth(a.entry))
 	mux.HandleFunc("POST /api/v1/entries/state", a.auth(a.setState))
 	mux.HandleFunc("GET /api/v1/integrations", a.auth(a.listIntegrations))
-	mux.HandleFunc("POST /api/v1/integrations", a.session(a.createIntegration))
-	mux.HandleFunc("PATCH /api/v1/integrations/{id}", a.session(a.updateIntegration))
+	mux.HandleFunc("POST /api/v1/integrations", a.session(a.noDemo(a.createIntegration)))
+	mux.HandleFunc("PATCH /api/v1/integrations/{id}", a.session(a.noDemo(a.updateIntegration)))
 	mux.HandleFunc("DELETE /api/v1/integrations/{id}", a.session(a.deleteIntegration))
 	mux.HandleFunc("POST /api/v1/integrations/{id}/test", a.session(a.testIntegration))
 	mux.HandleFunc("POST /api/v1/entries/{id}/send", a.auth(a.sendEntry))
@@ -125,8 +132,8 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/entries/mark-all-read", a.auth(a.markAllRead))
 	mux.HandleFunc("POST /api/v1/discover", a.auth(a.discover))
 	mux.HandleFunc("POST /api/v1/discover/ai", a.auth(a.discoverAI))
-	mux.HandleFunc("PUT /api/v1/ai", a.session(a.putAI))
-	mux.HandleFunc("PUT /api/v1/speech", a.session(a.putSpeech))
+	mux.HandleFunc("PUT /api/v1/ai", a.session(a.noDemo(a.putAI)))
+	mux.HandleFunc("PUT /api/v1/speech", a.session(a.noDemo(a.putSpeech)))
 	mux.HandleFunc("DELETE /api/v1/speech", a.session(a.deleteSpeech))
 	mux.HandleFunc("POST /api/v1/entries/{id}/audio", a.auth(a.makeAudio))
 	mux.HandleFunc("POST /api/v1/entries/{id}/summary", a.auth(a.summarize))
@@ -243,8 +250,27 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, "Too many sign-in attempts. Wait a minute and try again.")
 		return
 	}
-	var in struct{ Username, Password string }
+	var in struct{ Username, Password, Code string }
 	if !decode(w, r, &in) {
+		return
+	}
+	if in.Code != "" {
+		a.Limiter.Forgive(ip) // codeUser counts its own attempt
+		u, codeID := a.codeUser(w, r, in.Username, in.Code)
+		if u == nil {
+			return
+		}
+		token, err := a.Store.CreateSession(r.Context(), u.ID, "web", sessionTTL, clientName(r.UserAgent())+" (access code)")
+		if err == nil {
+			err = a.Store.TieToAccessCode(r.Context(), token, codeID)
+		}
+		if err != nil {
+			a.internal(w, err)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true,
+			Secure: a.Secure, SameSite: http.SameSiteLaxMode, MaxAge: int(sessionTTL.Seconds())})
+		reply(w, map[string]any{"username": u.Username})
 		return
 	}
 	u, err := a.Store.CheckPassword(r.Context(), in.Username, in.Password, false)
@@ -296,7 +322,7 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 		sp = scfg
 	}
 	reply(w, map[string]any{"username": u.Username, "hasApiPassword": u.HasAPI, "prefs": json.RawMessage(u.Prefs),
-		"aiAvailable": a.Keyring != nil, "ai": ai, "speech": sp, "role": u.Role, "passkeysAvailable": a.WebAuthn != nil,
+		"aiAvailable": a.Keyring != nil, "ai": ai, "speech": sp, "role": u.Role, "demo": u.Demo, "passkeysAvailable": a.WebAuthn != nil,
 		// Only signed-in users learn the version, so it isn't advertised publicly.
 		"version": version.Version, "commit": version.Commit})
 }
@@ -778,6 +804,10 @@ func (a *API) subscribe(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, store.ErrNotFound) {
 		fail(w, http.StatusNotFound, "That folder doesn't exist.")
+		return
+	}
+	if errors.Is(err, store.ErrDemoLimit) {
+		fail(w, http.StatusConflict, sentence(err.Error()))
 		return
 	}
 	if err != nil {

@@ -190,6 +190,9 @@ func (s *Store) ownFolder(ctx context.Context, userID int64, folderID *int64) er
 // AddFeed subscribes to url. If the subscription already exists its ID is
 // returned unchanged.
 func (s *Store) AddFeed(ctx context.Context, userID int64, url, title string, folderID *int64) (int64, error) {
+	if err := s.feedRoom(ctx, userID, url); err != nil {
+		return 0, err
+	}
 	if err := s.ownFolder(ctx, userID, folderID); err != nil {
 		return 0, err
 	}
@@ -208,6 +211,9 @@ func (s *Store) AddFeed(ctx context.Context, userID int64, url, title string, fo
 // full articles, since a listing carries only headlines. Subscribing again
 // to the same page switches it to this parser.
 func (s *Store) AddPageFeed(ctx context.Context, userID int64, url, title string, folderID *int64, parserID int64) (int64, error) {
+	if err := s.feedRoom(ctx, userID, url); err != nil {
+		return 0, err
+	}
 	if err := s.ownFolder(ctx, userID, folderID); err != nil {
 		return 0, err
 	}

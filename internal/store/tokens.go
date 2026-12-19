@@ -65,7 +65,7 @@ func (s *Store) TokenUser(ctx context.Context, token string) (userID int64, scop
 	var id, used int64
 	h := hashToken(token)
 	err = s.db.QueryRowContext(ctx, `SELECT t.id, t.user_id, t.scope, t.last_used_at FROM api_tokens t JOIN users u ON u.id = t.user_id
-		WHERE t.token_hash = ? AND u.disabled_at IS NULL`, h).Scan(&id, &userID, &scope, &used)
+		WHERE t.token_hash = ? AND u.disabled_at IS NULL AND `+codeCurrent("t"), h, time.Now().Unix()).Scan(&id, &userID, &scope, &used)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", ErrNotFound
 	} else if err != nil {

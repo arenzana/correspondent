@@ -19,6 +19,7 @@ type User struct {
 	HasAPI   bool
 	Prefs    string // opaque JSON owned by the UI
 	Role     string // RoleAdmin or RoleUser
+	Demo     bool   // a shared demo account (see demo.go)
 }
 
 // Roles.
@@ -107,8 +108,8 @@ func (s *Store) CheckPassword(ctx context.Context, username, password string, ap
 		disabled sql.NullInt64
 	)
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, username, password_hash, api_hash, prefs, role, disabled_at FROM users WHERE username = ?`, username).
-		Scan(&u.ID, &u.Username, &webHash, &apiHash, &u.Prefs, &u.Role, &disabled)
+		`SELECT id, username, password_hash, api_hash, prefs, role, demo, disabled_at FROM users WHERE username = ?`, username).
+		Scan(&u.ID, &u.Username, &webHash, &apiHash, &u.Prefs, &u.Role, &u.Demo, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		bcrypt.CompareHashAndPassword(dummyHash, []byte(password))
 		return nil, ErrNotFound
@@ -139,8 +140,8 @@ func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 		u       User
 		apiHash sql.NullString
 	)
-	err := s.db.QueryRowContext(ctx, `SELECT id, username, api_hash, prefs, role FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Username, &apiHash, &u.Prefs, &u.Role)
+	err := s.db.QueryRowContext(ctx, `SELECT id, username, api_hash, prefs, role, demo FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Username, &apiHash, &u.Prefs, &u.Role, &u.Demo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -216,8 +217,8 @@ func (s *Store) SessionUser(ctx context.Context, token, kind string) (int64, err
 	now := time.Now().Unix()
 	err := s.db.QueryRowContext(ctx,
 		`SELECT s.user_id, s.last_seen_at FROM sessions s JOIN users u ON u.id = s.user_id
-		  WHERE s.token_hash = ? AND s.kind = ? AND s.expires_at > ? AND u.disabled_at IS NULL`,
-		hash, kind, now).Scan(&userID, &seen)
+		  WHERE s.token_hash = ? AND s.kind = ? AND s.expires_at > ? AND u.disabled_at IS NULL AND `+codeCurrent("s"),
+		hash, kind, now, now).Scan(&userID, &seen)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrNotFound
 	}

@@ -32,6 +32,7 @@ type Account struct {
 	Passkeys   int    `json:"passkeys"`
 	HasAPI     bool   `json:"hasApiPassword"`
 	HasAI      bool   `json:"hasAI"`
+	Demo       bool   `json:"demo"`
 }
 
 // ValidUsername checks a new account name: 2-40 letters, digits, dots,
@@ -56,7 +57,7 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 		       (SELECT COUNT(*) FROM feeds f WHERE f.user_id = u.id),
 		       (SELECT COUNT(*) FROM entries e JOIN feeds f ON f.id = e.feed_id WHERE f.user_id = u.id),
 		       (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id),
-		       u.api_hash IS NOT NULL, u.ai_key IS NOT NULL
+		       u.api_hash IS NOT NULL, u.ai_key IS NOT NULL, u.demo
 		  FROM users u ORDER BY u.username`)
 	if err != nil {
 		return nil, err
@@ -66,7 +67,7 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 	for rows.Next() {
 		var a Account
 		if err := rows.Scan(&a.ID, &a.Username, &a.Role, &a.Disabled, &a.CreatedAt, &a.LastSeenAt,
-			&a.Feeds, &a.Articles, &a.Passkeys, &a.HasAPI, &a.HasAI); err != nil {
+			&a.Feeds, &a.Articles, &a.Passkeys, &a.HasAPI, &a.HasAI, &a.Demo); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

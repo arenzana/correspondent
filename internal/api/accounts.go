@@ -205,7 +205,12 @@ func (a *API) adminAccounts(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, err)
 		return
 	}
-	reply(w, map[string]any{"accounts": orEmpty(accounts), "invites": orEmpty(invites)})
+	codes, err := a.Store.AccessCodes(r.Context())
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	reply(w, map[string]any{"accounts": orEmpty(accounts), "invites": orEmpty(invites), "accessCodes": orEmpty(codes)})
 }
 
 // createInvite returns the token once; the page turns it into a link.
@@ -249,6 +254,7 @@ func (a *API) updateAccount(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Role     *string
 		Disabled *bool
+		Demo     *bool
 	}
 	if !decode(w, r, &in) {
 		return
@@ -263,6 +269,9 @@ func (a *API) updateAccount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		err = a.Store.SetDisabled(r.Context(), id, *in.Disabled)
+	}
+	if err == nil && in.Demo != nil {
+		err = a.Store.SetDemo(r.Context(), id, *in.Demo)
 	}
 	a.accountResult(w, err)
 }
@@ -511,8 +520,13 @@ func (a *API) tokenLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, "Too many sign-in attempts. Wait a minute and try again.")
 		return
 	}
-	var in struct{ Username, Password, Name, Scope string }
+	var in struct{ Username, Password, Code, Name, Scope string }
 	if !decode(w, r, &in) {
+		return
+	}
+	if in.Code != "" {
+		a.Limiter.Forgive(ip) // codeUser counts its own attempt
+		a.codeToken(w, r, in.Username, in.Code, in.Name, in.Scope)
 		return
 	}
 	u, err := a.Store.CheckPassword(r.Context(), in.Username, in.Password, false)
@@ -531,6 +545,28 @@ func (a *API) tokenLogin(w http.ResponseWriter, r *http.Request) {
 	token, t, err := a.Store.CreateToken(r.Context(), u.ID, in.Name, in.Scope)
 	if err != nil {
 		fail(w, http.StatusBadRequest, sentence(err.Error()))
+		return
+	}
+	reply(w, map[string]any{"token": token, "info": t, "username": u.Username})
+}
+
+// codeToken exchanges an access code for a token tied to it (the apps'
+// "Use an access code"): revoking the code ends the token.
+func (a *API) codeToken(w http.ResponseWriter, r *http.Request, username, code, name, scope string) {
+	u, codeID := a.codeUser(w, r, username, code)
+	if u == nil {
+		return
+	}
+	if scope == "" {
+		scope = store.ScopeWrite
+	}
+	token, t, err := a.Store.CreateToken(r.Context(), u.ID, name, scope)
+	if err != nil {
+		fail(w, http.StatusBadRequest, sentence(err.Error()))
+		return
+	}
+	if err := a.Store.TieToAccessCode(r.Context(), token, codeID); err != nil {
+		a.internal(w, err)
 		return
 	}
 	reply(w, map[string]any{"token": token, "info": t, "username": u.Username})
