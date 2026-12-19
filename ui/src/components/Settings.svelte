@@ -458,6 +458,26 @@
     loadAccount()
   }
 
+  // Deleting the account: confirmed with the username, and the password
+  // (or the access code it was opened with) once more.
+  let deleting = $state(false)
+  let delName = $state('')
+  let delSecret = $state('')
+  let delWithCode = $state(app.demo)
+  let delMessage = $state('')
+  let delBusy = $state(false)
+  async function deleteAccount(e: SubmitEvent) {
+    e.preventDefault()
+    delMessage = ''
+    delBusy = true
+    try {
+      await app.deleteAccount(delWithCode ? { code: delSecret } : { password: delSecret })
+    } catch (err) {
+      delMessage = (err as Error).message
+      delBusy = false
+    }
+  }
+
   let syncing = $state(false)
   async function syncNow() {
     syncing = true
@@ -510,7 +530,7 @@
           {#if app.role === 'admin'}<button class="btn" onclick={() => app.openAdmin()}>Open admin</button>{/if}
         </div>
 
-        {#if app.passkeysAvailable}
+        {#if app.passkeysAvailable && !app.demo}
           <div class="card">
             <h3>Passkeys</h3>
             <p class="hint">Sign in with Face ID, Touch ID or your device’s screen lock instead of a password. Each device keeps its own.</p>
@@ -544,6 +564,7 @@
           </div>
         {/if}
 
+        {#if !app.demo}
         <div class="card">
           <h3>Password</h3>
           <form class="pw" onsubmit={changePassword}>
@@ -554,6 +575,7 @@
           </form>
           {#if pwMessage}<p class="msg" role="status">{pwMessage}</p>{/if}
         </div>
+        {/if}
 
         <div class="card">
           <h3>Command line and AI tools</h3>
@@ -596,6 +618,16 @@
           {/if}
         </div>
 
+        {#if app.demo}
+          <div class="card">
+            <h3>Demo account</h3>
+            <p class="hint">
+              This account is shared, for trying Correspondent. It can’t keep passwords, keys or connected services,
+              follows up to 25 feeds, and goes back to its sample feeds every night.
+            </p>
+          </div>
+        {/if}
+
         <div class="card">
           <h3>Signed in</h3>
           <ul class="list">
@@ -607,6 +639,38 @@
               </li>
             {/each}
           </ul>
+        </div>
+
+        <div class="card danger-zone" data-terms="delete account remove close">
+          <h3>Delete account</h3>
+          {#if !deleting}
+            <p class="hint">
+              Removes your account from this server with everything in it: feeds, articles, starred and read history,
+              settings, keys, passkeys, signed-in devices and tokens. This can’t be undone.
+              {#if app.role === 'admin'}If you’re the only admin, make someone else an admin first.{/if}
+            </p>
+            <button class="btn danger" onclick={() => (deleting = true)}>Delete account…</button>
+          {:else}
+            <form class="del" onsubmit={deleteAccount}>
+              <p class="hint">Type your username, <strong>{app.user}</strong>, and your {delWithCode ? 'access code' : 'password'} to confirm.</p>
+              <input class="field" bind:value={delName} autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" aria-label="Username" required />
+              {#if delWithCode}
+                <input class="field" bind:value={delSecret} autocomplete="off" spellcheck="false" placeholder="Access code" aria-label="Access code" required />
+              {:else}
+                <input class="field" type="password" bind:value={delSecret} autocomplete="current-password" placeholder="Password" aria-label="Password" required />
+              {/if}
+              <div class="linkrow">
+                <button class="btn danger" disabled={delBusy || delName.trim().toLowerCase() !== (app.user ?? '').toLowerCase()}>
+                  {delBusy ? 'Deleting…' : 'Delete my account'}
+                </button>
+                <button type="button" class="btn" onclick={() => ((deleting = false), (delSecret = ''), (delMessage = ''))}>Cancel</button>
+                <button type="button" class="link" onclick={() => ((delWithCode = !delWithCode), (delSecret = ''))}>
+                  {delWithCode ? 'Use your password' : 'Use an access code'}
+                </button>
+              </div>
+            </form>
+          {/if}
+          {#if delMessage}<p class="msg" role="alert">{delMessage}</p>{/if}
         </div>
       </section>
 
@@ -1021,6 +1085,7 @@
           Correspondent {app.version}{#if app.commit}&nbsp;<span class="commit" title={app.commit}>({app.commit.slice(0, 7)})</span>{/if}.
           <a href={releaseURL} target="_blank" rel="noopener noreferrer">What’s new</a>
           · <a href="https://github.com/arenzana/correspondent" target="_blank" rel="noopener noreferrer">Source</a>
+          · <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
         </p>
         <p class="hint">Signed in as {app.user}. Press <kbd>?</kbd> for keyboard shortcuts.</p>
         <button class="btn" onclick={() => app.signOut()}>Sign out</button>
@@ -1445,6 +1510,12 @@
     display: flex;
     gap: 12px;
   }
+  .btn.danger {
+    color: var(--danger);
+  }
+  .btn.danger:disabled {
+    opacity: 0.5;
+  }
   .link.danger {
     color: var(--danger);
   }
@@ -1487,6 +1558,14 @@
     background: var(--sheet);
     overflow-wrap: anywhere;
     user-select: all;
+  }
+  .del {
+    display: grid;
+    gap: 10px;
+    max-width: 420px;
+  }
+  .del .hint {
+    margin: 0;
   }
   .pw {
     display: grid;

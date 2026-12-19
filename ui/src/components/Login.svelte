@@ -5,6 +5,9 @@
 
   let username = $state('')
   let password = $state('')
+  // An access code an admin made (App Review, say) instead of the password.
+  let withCode = $state(false)
+  let code = $state('')
   let error = $state('')
   let busy = $state(false)
 
@@ -42,13 +45,19 @@
     }
   }
 
+  function toggleCode() {
+    withCode = !withCode
+    error = ''
+  }
+
   async function submit(e: SubmitEvent) {
     e.preventDefault()
     autofill?.abort()
     busy = true
     error = ''
     try {
-      await app.signIn(username, password)
+      if (withCode) await app.signInWithCode(username, code)
+      else await app.signIn(username, password)
     } catch (err) {
       error = (err as Error).message
       busy = false
@@ -65,19 +74,56 @@
       <!-- svelte-ignore a11y_autofocus -->
       <input class="field" bind:value={username} autocomplete="username webauthn" autofocus required />
     </label>
-    <label>
-      <span>Password</span>
-      <input class="field" type="password" bind:value={password} autocomplete="current-password" required />
-    </label>
+    {#if withCode}
+      <label>
+        <span>Access code</span>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input class="field code" bind:value={code} autocomplete="off" autocapitalize="none" spellcheck="false" autofocus required />
+      </label>
+    {:else}
+      <label>
+        <span>Password</span>
+        <input class="field" type="password" bind:value={password} autocomplete="current-password" required />
+      </label>
+    {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <button class="btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-    {#if passkeys}
+    {#if passkeys && !withCode}
       <button type="button" class="btn passkey" disabled={busy} onclick={withPasskey}>Sign in with a passkey</button>
     {/if}
+    <div class="quiet">
+      <button type="button" class="link" onclick={toggleCode}>{withCode ? 'Use your password' : 'Use an access code'}</button>
+      <a href="/privacy">Privacy</a>
+    </div>
   </form>
 </main>
 
 <style>
+  .quiet {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: calc(13px * var(--ui-scale));
+  }
+  .quiet .link,
+  .quiet a {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--slate);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .quiet .link:hover,
+  .quiet a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .code {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    letter-spacing: 0.02em;
+  }
   .passkey {
     justify-content: center;
   }

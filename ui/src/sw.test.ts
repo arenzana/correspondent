@@ -11,6 +11,7 @@ describe('service worker routing', () => {
     expect(r('/api/greader.php/reader/api/0/token')).toBe('network-only')
     expect(r('/sw.js')).toBe('network-only')
     expect(r('/manifest.webmanifest')).toBe('network-only')
+    expect(r('/privacy', 'GET', 'navigate')).toBe('network-only')
   })
   it('passes through writes and other origins', () => {
     expect(r('/assets/app.js', 'POST')).toBe('network-only')

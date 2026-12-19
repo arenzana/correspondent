@@ -113,6 +113,22 @@ export interface Account {
   passkeys: number
   hasApiPassword: boolean
   hasAI: boolean
+  /** A shared demo account (App Review): keeps no keys, reset nightly. */
+  demo: boolean
+}
+
+/** An access code as the admin sees it (never the code itself). */
+export interface AccessCode {
+  id: number
+  userId: number
+  username: string
+  note: string
+  createdBy: string
+  createdAt: number
+  /** 0: never expires. */
+  expiresAt: number
+  lastUsedAt: number
+  uses: number
 }
 
 export interface Invite {
@@ -316,6 +332,11 @@ function qs(q: object): string {
 
 export const api = {
   login: (username: string, password: string) => request<{ username: string }>('POST', '/session', { username, password }),
+  /** Signs in with an access code an admin made (App Review, say). */
+  loginWithCode: (username: string, code: string) => request<{ username: string }>('POST', '/session', { username, code }),
+  /** Deletes the signed-in account, confirmed with its username and password or access code. */
+  deleteAccount: (username: string, proof: { password?: string; code?: string }) =>
+    request<void>('DELETE', '/account', { username, ...proof }),
   logout: () => request<void>('DELETE', '/session'),
   me: () =>
     request<{
@@ -328,6 +349,7 @@ export const api = {
       ai: AIConfig | null
       speech: SpeechConfig | null
       role: Role
+      demo?: boolean
       passkeysAvailable: boolean
     }>('GET', '/me'),
   authOptions: () => request<{ passkeys: boolean }>('GET', '/auth'),
@@ -351,10 +373,14 @@ export const api = {
   passkeyLoginBegin: () => request<{ publicKey: Record<string, unknown> }>('POST', '/session/passkey'),
   passkeyLoginFinish: (credential: unknown) => request<{ username: string }>('POST', '/session/passkey/finish', credential),
   admin: {
-    accounts: () => request<{ accounts: Account[]; invites: Invite[] }>('GET', '/admin/accounts'),
+    accounts: () => request<{ accounts: Account[]; invites: Invite[]; accessCodes: AccessCode[] }>('GET', '/admin/accounts'),
+    createAccessCode: (userId: number, note: string, days: number) =>
+      request<{ code: string; info: AccessCode }>('POST', '/admin/access-codes', { userId, note, days }),
+    revokeAccessCode: (id: number) => request<void>('DELETE', `/admin/access-codes/${id}`),
+    resetDemo: (id: number) => request<void>('POST', `/admin/accounts/${id}/demo-reset`),
     invite: (role: Role, note: string) => request<{ token: string; expiresAt: number }>('POST', '/admin/invites', { role, note }),
     revokeInvite: (id: number) => request<void>('DELETE', `/admin/invites/${id}`),
-    updateAccount: (id: number, patch: { role?: Role; disabled?: boolean }) => request<void>('PATCH', `/admin/accounts/${id}`, patch),
+    updateAccount: (id: number, patch: { role?: Role; disabled?: boolean; demo?: boolean }) => request<void>('PATCH', `/admin/accounts/${id}`, patch),
     resetLink: (id: number) => request<{ token: string; expiresAt: number }>('POST', `/admin/accounts/${id}/reset`),
     deleteAccount: (id: number) => request<void>('DELETE', `/admin/accounts/${id}`),
     server: () => request<ServerInfo>('GET', '/admin/server'),

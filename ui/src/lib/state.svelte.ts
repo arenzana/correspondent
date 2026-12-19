@@ -167,6 +167,8 @@ class AppState {
   booting = $state(true)
   hasApiPassword = $state(false)
   role = $state<Role>('user')
+  /** A shared demo account (App Review): it can't keep keys or passwords. */
+  demo = $state(false)
   /** An invitation or reset link being opened (#/invite/<token>). */
   inviteToken = $state(inviteFromHash())
   readInvite() {
@@ -279,6 +281,7 @@ class AppState {
       this.speech = me.speech
       void this.loadIntegrations()
       this.role = me.role ?? 'user'
+      this.demo = !!me.demo
       this.passkeysAvailable = !!me.passkeysAvailable
       this.version = me.version
       this.commit = me.commit
@@ -312,6 +315,18 @@ class AppState {
     await this.signedIn()
   }
 
+  async signInWithCode(username: string, code: string) {
+    await api.loginWithCode(username, code)
+    await this.signedIn()
+  }
+
+  /** Deletes this account on the server, then leaves nothing behind here. */
+  async deleteAccount(proof: { password?: string; code?: string }) {
+    await api.deleteAccount(this.user ?? '', proof)
+    this.signingOut = true
+    await this.forgetDevice()
+  }
+
   /** After any sign-in (password, passkey, invitation): start the app. */
   async signedIn() {
     if (location.hash.startsWith('#/invite/')) history.replaceState(null, '', '#/unread')
@@ -338,6 +353,10 @@ class AppState {
   async signOut() {
     this.signingOut = true
     await api.logout().catch(() => {})
+    await this.forgetDevice()
+  }
+
+  private async forgetDevice() {
     // Leave nothing readable behind on a shared device: the offline copy,
     // audio, cached pages and pictures, and the saved settings (they hold
     // the rough location of the Sun theme). This browser's sizes stay.

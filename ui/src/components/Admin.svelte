@@ -4,12 +4,13 @@
   // page parsers everyone shares. Every action is checked again by the
   // server; this page only shows it to admins.
   import { app } from '../lib/state.svelte'
-  import { api, type Account, type Invite, type ParserInfo, type Role, type ServerInfo } from '../lib/api'
+  import { api, type AccessCode, type Account, type Invite, type ParserInfo, type Role, type ServerInfo } from '../lib/api'
   import { relative } from '../lib/time'
   import Icon from './Icon.svelte'
 
   const sections = [
     { id: 'accounts', label: 'Accounts' },
+    { id: 'codes', label: 'Access codes' },
     { id: 'server', label: 'Server' },
     { id: 'parsers', label: 'Shared parsers' },
   ]
@@ -31,6 +32,7 @@
 
   let accounts = $state<Account[]>([])
   let invites = $state<Invite[]>([])
+  let codes = $state<AccessCode[]>([])
   let server = $state<ServerInfo | null>(null)
   let parsers = $state<ParserInfo[]>([])
   let message = $state('')
@@ -40,6 +42,7 @@
       const [a, s, p] = await Promise.all([api.admin.accounts(), api.admin.server(), api.admin.parsers()])
       accounts = a.accounts
       invites = a.invites
+      codes = a.accessCodes ?? []
       server = s
       parsers = p.parsers
     } catch (e) {
@@ -53,7 +56,7 @@
   // Links are shown once, right after they're made; the server keeps only
   // a hash of the token.
   const linkFor = (token: string) => `${location.origin}/#/invite/${token}`
-  let fresh = $state<{ label: string; url: string } | null>(null)
+  let fresh = $state<{ label: string; url: string; code?: boolean } | null>(null)
   let copied = $state(false)
   async function copy() {
     if (!fresh) return
@@ -101,6 +104,33 @@
   }
 
   let confirmDelete = $state<number | null>(null)
+
+  // Access codes: a way into one account without its password or passkeys
+  // (Apple's App Review). Shown once; the server keeps only a hash.
+  let codeFor = $state(0)
+  let codeNote = $state('')
+  let codeDays = $state(90)
+  async function createCode(e: SubmitEvent) {
+    e.preventDefault()
+    const who = accounts.find((a) => a.id === codeFor)
+    if (!who) return
+    message = ''
+    try {
+      const { code } = await api.admin.createAccessCode(who.id, codeNote.trim(), codeDays)
+      const until = codeDays ? `valid for ${codeDays} days` : 'valid until revoked'
+      fresh = { label: `Access code for ${who.username}, ${until}`, url: code, code: true }
+      codeNote = ''
+      load()
+    } catch (err) {
+      message = (err as Error).message
+    }
+  }
+  let resetting = $state<number | null>(null)
+  async function resetDemo(a: Account) {
+    resetting = a.id
+    await act(() => api.admin.resetDemo(a.id), `${a.username} is back to its sample feeds.`)
+    resetting = null
+  }
 
   let tests = $state<Record<number, string>>({})
   async function test(p: ParserInfo) {
@@ -169,10 +199,10 @@
       {#if message}<p class="error" role="alert">{message}</p>{/if}
       {#if fresh}
         <div class="fresh" role="status">
-          <p>{fresh.label}. Send it to them; it won’t be shown again.</p>
+          <p>{fresh.label}. {fresh.code ? 'Copy it now' : 'Send it to them'}; it won’t be shown again.</p>
           <div class="linkrow">
             <code>{fresh.url}</code>
-            <button class="btn primary" onclick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+            <button class="btn primary" onclick={copy}>{copied ? 'Copied' : fresh.code ? 'Copy code' : 'Copy link'}</button>
             <button class="btn" onclick={() => (fresh = null)}>Done</button>
           </div>
         </div>
@@ -216,7 +246,7 @@
             <li class="account" class:disabled={a.disabled}>
               <span class="avatar" aria-hidden="true">{a.username.slice(0, 1).toUpperCase()}</span>
               <span class="item">
-                <strong>{a.username}{#if a.role === 'admin'}<span class="tag">Admin</span>{/if}{#if a.disabled}<span class="tag warn">Disabled</span>{/if}{#if self}<span class="tag">You</span>{/if}</strong>
+                <strong>{a.username}{#if a.role === 'admin'}<span class="tag">Admin</span>{/if}{#if a.disabled}<span class="tag warn">Disabled</span>{/if}{#if a.demo}<span class="tag">Demo</span>{/if}{#if self}<span class="tag">You</span>{/if}</strong>
                 <small>
                   {a.feeds} {a.feeds === 1 ? 'feed' : 'feeds'}, {a.articles.toLocaleString()} articles;
                   {a.lastSeenAt ? `active ${relative(a.lastSeenAt)}` : 'not signed in yet'}{#if a.passkeys}; {a.passkeys} {a.passkeys === 1 ? 'passkey' : 'passkeys'}{/if}{#if a.hasApiPassword}; uses an app{/if}
@@ -233,7 +263,11 @@
                   <button class="link" onclick={() => act(() => api.admin.updateAccount(a.id, { role: a.role === 'admin' ? 'user' : 'admin' }))}>
                     {a.role === 'admin' ? 'Make reader' : 'Make admin'}
                   </button>
-                  <button class="link" onclick={() => resetLink(a)}>Reset password</button>
+                  {#if a.demo}
+                    <button class="link" disabled={resetting === a.id} onclick={() => resetDemo(a)}>{resetting === a.id ? 'Resetting…' : 'Reset to samples'}</button>
+                  {:else}
+                    <button class="link" onclick={() => resetLink(a)}>Reset password</button>
+                  {/if}
                   <button class="link" onclick={() => act(() => api.admin.updateAccount(a.id, { disabled: !a.disabled }), a.disabled ? `${a.username} can sign in again.` : `${a.username} was signed out and disabled.`)}>
                     {a.disabled ? 'Enable' : 'Disable'}
                   </button>
@@ -243,6 +277,53 @@
             </li>
           {/each}
         </ul>
+      </section>
+
+      <section id="admin-codes">
+        <h2>Access codes</h2>
+        <form class="card invite" onsubmit={createCode}>
+          <h3>Make an access code</h3>
+          <p class="hint">
+            A code signs in to one account, on the web or in the apps, behind “Use an access code”: for someone who
+            can’t use a password or passkey, such as Apple’s App Review. It’s long and random, shown once, and
+            revoking it signs out everything it opened.
+          </p>
+          <div class="invite-row">
+            <select class="field" bind:value={codeFor} aria-label="Account" required>
+              <option value={0} disabled>Account…</option>
+              {#each accounts as a (a.id)}<option value={a.id}>{a.username}{a.demo ? ' (demo)' : ''}</option>{/each}
+            </select>
+            <input class="field" bind:value={codeNote} maxlength="120" placeholder="Who is it for? (e.g. App Review)" />
+            <select class="field" bind:value={codeDays} aria-label="Expires">
+              <option value={7}>7 days</option>
+              <option value={30}>30 days</option>
+              <option value={90}>90 days</option>
+              <option value={365}>A year</option>
+              <option value={0}>Never</option>
+            </select>
+            <button class="btn primary" disabled={!codeFor}>Make code</button>
+          </div>
+        </form>
+        {#if codes.length}
+          <div class="card">
+            <h3>In use</h3>
+            <ul class="list">
+              {#each codes as c (c.id)}
+                <li>
+                  <span class="item">
+                    <strong>{c.username}{#if c.note}<span class="tag">{c.note}</span>{/if}</strong>
+                    <small>
+                      By {c.createdBy || 'the command line'} {relative(c.createdAt)};
+                      {c.expiresAt ? `expires ${new Date(c.expiresAt * 1000).toLocaleDateString()}` : 'never expires'};
+                      {c.lastUsedAt ? `last used ${relative(c.lastUsedAt)} (${c.uses} ${c.uses === 1 ? 'time' : 'times'})` : 'not used yet'}
+                    </small>
+                  </span>
+                  <button class="link danger" onclick={() => act(() => api.admin.revokeAccessCode(c.id), 'Code revoked; its sessions ended.')}>Revoke</button>
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
       </section>
 
       <section id="admin-server">

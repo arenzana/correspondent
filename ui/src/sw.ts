@@ -29,7 +29,14 @@ export type Strategy = 'network-only' | 'shell' | 'cache-first' | 'image' | 'net
 /** Decides how a request is handled. Pure, so it can be tested. */
 export function route(url: URL, method: string, mode: RequestMode, origin: string): Strategy {
   if (method !== 'GET' || url.origin !== origin) return 'network-only'
-  if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js' || url.pathname === '/manifest.webmanifest') {
+  // /privacy is a page of its own, served by the server: it must never be
+  // kept as the app's shell.
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/sw.js' ||
+    url.pathname === '/manifest.webmanifest' ||
+    url.pathname === '/privacy'
+  ) {
     return 'network-only'
   }
   if (mode === 'navigate') return 'shell'
