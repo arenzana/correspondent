@@ -32,10 +32,11 @@ password, so they get an **access code** for a **demo account**:
 - **Privacy policy** at `https://rss.arenzana.org/privacy`, served by the
   server as plain HTML, describing what the code really stores.
 
-> **Status (2026-12-22):** 0.27.0 deployed; build 202612221009 (iOS and
-> macOS) submitted to Beta App Review with the `appreview` sign-in, in the
-> external group "Public" (public link enabled). Left for the App Store
-> release: step 2 below, the age rating, and the App Store listing.
+> **Status (2026-12-22):** iOS and Mac 1.0 submitted to App Review with
+> build 202612221307 (0.28.0, push relay), Public distribution, released
+> automatically on approval. App Privacy answers published; privacy contact
+> set on rss.arenzana.org. TestFlight build 202612221009 is in Beta App
+> Review in the external group "Public".
 
 ## Before submitting (Isma)
 
