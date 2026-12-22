@@ -10,7 +10,13 @@ struct SearchView: View {
     @Environment(Player.self) private var player
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
+    @State private var text: String = {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["CORR_QUERY"] ?? "" // screenshots
+        #else
+        ""
+        #endif
+    }()
     @State private var found: [Entry] = []
     @State private var active = 0
     @FocusState private var focused: Bool
@@ -69,7 +75,12 @@ struct SearchView: View {
             }
         }
         .background(theme.sheet)
-        .onAppear { focused = true }
+        .onAppear {
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["CORR_QUERY"] != nil { return } // screenshots: no keyboard
+            #endif
+            focused = true
+        }
         .onChange(of: text) { active = 0 }
         .task(id: text) {
             let term = text.trimmingCharacters(in: .whitespaces)

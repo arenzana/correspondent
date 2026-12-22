@@ -27,6 +27,8 @@ const shots = [
   ['iphone/04-subscriptions', 'Keep your feeds healthy.', 'See which feeds are failing, paused or gone quiet, and how often each one posts.'],
   ['iphone/05-night', 'Easy on the eyes at night.', 'Day, evening and night themes, or let them follow the sun.'],
   ['iphone/06-settings', 'Make it yours.', 'Themes, reading size and app icons, on your own server.'],
+  ['iphone/07-folder', 'One folder, one list.', 'Open a folder or a single feed, and switch between unread and all.'],
+  ['iphone/08-search', 'Find anything you’ve read.', 'Search the full text of articles as you type, or jump to any feed.'],
   ['ipad/01-ipad', 'A desk for your reading.', 'Folders, articles and the story itself, side by side.'],
   ['ipad/02-ipad-night', 'Easy on the eyes at night.', 'Day, evening and night themes, or let them follow the sun.'],
   ['mac/01-mac', 'At home on the Mac.', 'Three columns, keyboard shortcuts, and Emacs keys if you like them.'],

@@ -229,7 +229,8 @@ try {
   execFileSync('sqlite3', [join(data, 'correspondent.db'), `UPDATE entries SET id = published_at * 1000000 + id % 1000;
     UPDATE feeds SET site_url = 'https://' || replace(replace(url, '${local}', ''), '.xml', '') || '.example.com/',
       url = 'https://' || replace(replace(url, '${local}', ''), '.xml', '') || '.example.com/feed.xml',
-      next_fetch_at = 4102444800;`])
+      next_fetch_at = 4102444800;
+    INSERT INTO entries_fts(entries_fts) VALUES ('rebuild');`]) // search is keyed by the id
   server = serve()
   for (let i = 0; ; i++) {
     try { if ((await api.get(`${APP}/api/v1/tree`)).ok()) break } catch {}

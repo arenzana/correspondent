@@ -7,6 +7,23 @@ change behaviour; the Google Reader API stays compatible throughout.
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-22
+
+### Changed
+
+- In Unread (and any list showing only unread articles), when new articles
+  arrive, the ones read meanwhile leave the list, so it holds only unread
+  articles again; the open article stays until you move on. On the web and
+  in the apps.
+- On the Mac, clicking in the article list outside any article (a day's
+  heading, the space after the last article, the list's header) closes the
+  open article and leaves the reading pane empty.
+
+### Fixed
+
+- The app no longer starts on a blank screen when updating the badge waits
+  on the system, as it could on a fresh install.
+
 ## [0.27.0] - 2026-12-22
 
 ### Added

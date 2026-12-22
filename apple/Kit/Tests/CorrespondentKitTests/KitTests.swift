@@ -171,6 +171,10 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
     #expect(placeArrivals(list, page: [e(5), e(1)], added: [e(5)]).map(\.id) == ["5", "3", "2", "1"])
     #expect(placeArrivals([e(9), e(6)], page: [e(9), e(7), e(6)], added: [e(7)]).map(\.id) == ["9", "7", "6"])
     #expect(placeArrivals([e(2)], page: [e(2, read: true)], added: []).first?.read == true) // refreshed
+    // Unread only: read rows leave as new ones come, except the open one.
+    let read = [e(5, read: true), e(4), e(3, read: true), e(2, read: true)]
+    #expect(placeArrivals(read, page: [e(4)], added: [e(6)], unreadOnly: true, open: "3").map(\.id) == ["6", "4", "3"])
+    #expect(placeArrivals(read, page: [e(4)], added: [e(6)]).count == 5) // other lists keep them
 }
 
 @Test func keepsAnOfflineCopy() async throws {

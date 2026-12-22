@@ -86,6 +86,7 @@ struct WireView: View {
             }
         }
         .padding(.leading, 18).padding(.trailing, 12).padding(.vertical, 12)
+        .closesArticle(app) // its buttons still take their own clicks
         .background(theme.sheet)
         .overlay(alignment: .bottom) { Rectangle().fill(theme.rule).frame(height: 1) }
     }
@@ -99,6 +100,14 @@ struct WireView: View {
             Text(app.subtitle).font(Typeface.ui.font(12.5)).foregroundStyle(theme.slate).lineLimit(1)
         }
     }
+
+    /// Room after the last article: on the Mac a place to click to close the
+    /// open one, so a little more of it.
+    #if os(macOS)
+    private static let endSpace: CGFloat = 240
+    #else
+    private static let endSpace: CGFloat = 64
+    #endif
 
     @ViewBuilder private var controls: some View {
             if !app.query.isEmpty, !isSavedSearch {
@@ -141,8 +150,9 @@ struct WireView: View {
         if !app.cursor.isEmpty {
             ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowSeparator(.hidden)
         } else {
-            Color.clear.frame(height: 64)
+            Color.clear.frame(height: Self.endSpace)
                 .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                .closesArticle(app)
         }
     }
 
@@ -182,6 +192,7 @@ struct WireView: View {
                     } header: {
                         DayLabel(label: group.label)
                             .listRowInsets(EdgeInsets())
+                            .closesArticle(app)
                     }
                 }
             }
@@ -485,5 +496,17 @@ struct WaveSpine: Shape {
             if i == 0 { p.move(to: point) } else { p.addLine(to: point) }
         }
         return p
+    }
+}
+
+private extension View {
+    /// On the Mac, a click here (in the list, outside any article) closes
+    /// the open article and leaves the reading pane empty.
+    @ViewBuilder func closesArticle(_ app: AppModel) -> some View {
+        #if os(macOS)
+        contentShape(Rectangle()).onTapGesture { if app.selectedID != nil { app.closeArticle() } }
+        #else
+        self
+        #endif
     }
 }

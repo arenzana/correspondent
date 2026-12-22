@@ -609,7 +609,7 @@ class AppState {
     const have = new Set(this.entries.map((e) => e.id))
     const added = newer.filter((e) => !have.has(e.id))
     if (!added.length) return
-    this.entries = placeArrivals(this.entries, page, added)
+    this.entries = placeArrivals(this.entries, page, added, this.unreadFilter, this.selectedId)
     this.boundary = newer.reduce((m, e) => (BigInt(e.id) > BigInt(m) ? e.id : m), this.boundary)
     this.pending = 0
     this.arriving = new Set(added.map((e) => e.id))
@@ -1624,11 +1624,12 @@ export const app = new AppState()
  * first, as the server sends it), and every row the page refreshed. Rows
  * already shown keep their places: in Unread the page leaves out what was
  * read here, and rebuilding from it pushed those rows, the open one too, to
- * the end.
+ * the end. In a list of unread articles, what's been read leaves as new
+ * ones come, except the open one, so the list holds only unread again.
  */
-export function placeArrivals(list: Entry[], page: Entry[], added: Entry[]): Entry[] {
+export function placeArrivals(list: Entry[], page: Entry[], added: Entry[], unreadOnly = false, open: ID | null = null): Entry[] {
   const latest = new Map(page.map((e) => [e.id, e]))
-  const out = list.map((e) => latest.get(e.id) ?? e)
+  const out = list.map((e) => latest.get(e.id) ?? e).filter((e) => !unreadOnly || !e.read || e.id === open)
   const before = (a: Entry, b: Entry) => BigInt(a.id) > BigInt(b.id) // by arrival, as the server lists
   for (const e of added) {
     const at = out.findIndex((row) => before(e, row))

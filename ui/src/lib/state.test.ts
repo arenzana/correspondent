@@ -33,7 +33,7 @@ vi.mock('./api', async (importOriginal) => ({
 }))
 
 const { api, ApiError } = await import('./api')
-const { app, noteName } = await import('./state.svelte')
+const { app, noteName, placeArrivals } = await import('./state.svelte')
 const offline = await import('./offline/db')
 const networkDown = () => new TypeError('Failed to fetch')
 
@@ -420,6 +420,7 @@ describe('themes', () => {
 
 describe('live arrivals', () => {
   it('slides new articles into place when the list is at the top', () => {
+    app.source = { kind: 'view', view: 'all' } // keeps read rows
     app.entries = [entry('3'), entry('2'), entry('1')]
     app.boundary = '3'
     app.mergeArrivals([entry('5'), entry('4'), entry('3', { read: true }), entry('2')], [entry('5'), entry('4')])
@@ -430,13 +431,13 @@ describe('live arrivals', () => {
     expect(app.pending).toBe(0)
   })
 
-  it('keeps rows read here where they were: the unread page leaves them out', () => {
+  it('in Unread, rows read here leave as new ones come, except the open one', () => {
     // Unread, with 3 and 2 read here: the server's page now lacks them.
-    const at = (id: string, over: Partial<Entry> = {}) => entry(id, { publishedAt: 1_790_000_000 + Number(id), ...over })
-    app.entries = [at('3', { read: true }), at('2', { read: true }), at('1')]
+    app.entries = [entry('3', { read: true }), entry('2', { read: true }), entry('1')]
     app.boundary = '3'
-    app.mergeArrivals([at('5'), at('1')], [at('5')])
-    expect(app.entries.map((e) => e.id)).toEqual(['5', '3', '2', '1'])
+    app.selectedId = '2'
+    app.mergeArrivals([entry('5'), entry('1')], [entry('5')])
+    expect(app.entries.map((e) => e.id)).toEqual(['5', '2', '1'])
   })
 
   it('an article arriving while the list loads is still looked for', async () => {
@@ -845,5 +846,20 @@ describe('send to…', () => {
     await sending
     expect(app.toasts.at(-1)?.message).toBe("My hook didn't take it. The service rejected the credentials.")
     vi.useRealTimers()
+  })
+})
+
+describe('arrivals', () => {
+  const list = () => [entry('5', { read: true }), entry('4'), entry('3', { read: true }), entry('2', { read: true })]
+  it('drops what was read from an unread list, except the open article', () => {
+    expect(placeArrivals(list(), [entry('4')], [entry('6')], true, '3').map((e) => e.id)).toEqual(['6', '4', '3'])
+  })
+  it('keeps read rows in other lists', () => {
+    expect(placeArrivals(list(), [entry('4')], [entry('6')]).map((e) => e.id)).toEqual(['6', '5', '4', '3', '2'])
+  })
+  it('merges arrivals into Unread without the read rows', () => {
+    app.selectedId = null
+    app.mergeArrivals([entry('9'), entry('2'), entry('1')], [entry('9')])
+    expect(app.entries.map((e) => e.id)).toEqual(['9', '1', '2'])
   })
 })

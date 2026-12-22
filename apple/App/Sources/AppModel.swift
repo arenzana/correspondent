@@ -147,6 +147,11 @@ final class AppModel {
             if env["CORR_RIBBON"] == "offline" { ribbon = .offline } else if env["CORR_RIBBON"] == "back" { ribbon = .backOnline }
             if let theme = env["CORR_THEME"] { setTheme(theme) }
             if env["CORR_SOURCE"] == "starred" { await go(.starred) } // a short list, for its end
+            if let name = env["CORR_SOURCE"]?.split(separator: ":", maxSplits: 1), name.count == 2 {
+                // folder:<name> or feed:<title>, for a list's own header
+                if name[0] == "folder", let f = tree.folders.first(where: { $0.name == name[1] }) { await go(.folder(f.id)) }
+                if name[0] == "feed", let f = tree.feeds.first(where: { $0.title == name[1] }) { await go(.feed(f.id)) }
+            }
             if let link = env["CORR_OPEN_URL"].flatMap(URL.init(string:)) {
                 Task { try? await Task.sleep(for: .seconds(2)); await open(link) } // as a widget, after the first screen
             }
@@ -928,7 +933,7 @@ final class AppModel {
         if newer.isEmpty { return }
         if entries.isEmpty { await load(); return }
         guard atTop, query.isEmpty else { pending = newer.count; return }
-        entries = placeArrivals(entries, page: page.entries, added: newer)
+        entries = placeArrivals(entries, page: page.entries, added: newer, unreadOnly: unreadFilter, open: selectedID)
         boundary = newer.map(\.id).max { Self.n($0) < Self.n($1) } ?? boundary
         pending = 0
     }

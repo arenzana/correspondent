@@ -50,7 +50,7 @@ launch() {
 shoot() { sleep "${2:-5}"; xcrun simctl io "$sim" screenshot --type=png "$out/$1" > /dev/null 2>&1; echo "$1"; }
 
 if [ "$kind" = phone ]; then
-  for s in ${*:-1 2 3 4 5 6}; do
+  for s in ${*:-1 2 3 4 5 6 7 8}; do
     case $s in
       1) launch light CORR_THEME=day; shoot 01-unread.png ;;
       2) launch light CORR_THEME=day CORR_OPEN_FIRST=1; shoot 02-article.png 6 ;;
@@ -58,6 +58,8 @@ if [ "$kind" = phone ]; then
       4) launch light CORR_THEME=day CORR_MANAGE=1; shoot 04-subscriptions.png 6 ;;
       5) launch dark CORR_THEME=night CORR_OPEN_FIRST=1; shoot 05-night.png 10 ;;
       6) launch light CORR_THEME=day CORR_TAB=settings; shoot 06-settings.png ;;
+      7) launch light CORR_THEME=day "CORR_SOURCE=folder:Design"; shoot 07-folder.png 6 ;;
+      8) launch light CORR_THEME=day CORR_TAB=search CORR_QUERY=type; shoot 08-search.png 7 ;;
     esac
   done
 else
