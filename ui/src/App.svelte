@@ -184,13 +184,7 @@
   <Login />
 {:else}
   <div
-    class="shell"
-    class:no-sidebar={!app.prefs.sidebar}
-    class:focus={app.focusMode}
-    class:nav-open={app.navOpen}
-    class:resizing
-    class:managing={app.page !== 'reader'}
-    class:bars-hidden={app.barsHidden}
+    class={['shell', { 'no-sidebar': !app.prefs.sidebar, focus: app.focusMode, 'nav-open': app.navOpen, resizing, managing: app.page !== 'reader', 'bars-hidden': app.barsHidden }]}
     data-pane={app.pane}
     style:--nav-w="{live.nav ?? navWidth}px"
     style:--list-w="{live.list ?? listWidth}px"
@@ -229,7 +223,7 @@
     {/if}
     {#if app.pane !== 'article'}<div class="tabs"><TabBar /></div>{/if}
   </div>
-  <div class="listen-dock" class:above-tabs={app.pane !== 'article' && !app.barsHidden}><Listen bind:this={listen} /></div>
+  <div class={['listen-dock', { 'above-tabs': app.pane !== 'article' && !app.barsHidden }]}><Listen bind:this={listen} /></div>
 
   {#if app.paletteOpen}<Palette />{/if}
   {#if app.shortcutsOpen}<Shortcuts />{/if}

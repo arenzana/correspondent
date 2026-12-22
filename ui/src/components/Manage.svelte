@@ -188,8 +188,8 @@
         {/if}
         <ul>
           {#each g.feeds as f (f.id)}
-            {@const st = status(f)}
-            <li class="row" class:selected={selected.has(f.id)} class:paused={f.paused}>
+            {const st = $derived(status(f))}
+            <li class={['row', { selected: selected.has(f.id), paused: f.paused }]}>
               <input type="checkbox" aria-label="Select {f.title}" checked={selected.has(f.id)} onchange={() => toggle(f.id)} />
               <FeedIcon url={f.iconUrl} title={f.title || f.url} size={20} />
               <div class="who">

@@ -82,7 +82,7 @@
 
 <article class="pane" aria-label="Article">
   {#if a}
-    <div class="bar" class:tucked={app.barsHidden} bind:offsetHeight={barH} style:--bar-h="{barH}px">
+    <div class={['bar', { tucked: app.barsHidden }]} bind:offsetHeight={barH} style:--bar-h="{barH}px">
       <button class="icon-btn only-narrow" aria-label="Back to articles" onclick={() => app.back()}>
         <Icon name="back" />
       </button>
@@ -135,8 +135,7 @@
       {/if}
       {#if app.ai || a.entry.summary}
         <button
-          class="icon-btn"
-          class:busy={app.summarizing === a.entry.id}
+          class={['icon-btn', { busy: app.summarizing === a.entry.id }]}
           aria-pressed={app.summaryOpen === a.entry.id}
           aria-label={app.summarizing === a.entry.id ? 'Summarizing' : 'Summary'}
           title={app.summarizing === a.entry.id ? 'Summarizing' : a.entry.summary ? 'Summary (Shift+S)' : 'Summarize (Shift+S)'}
@@ -149,8 +148,7 @@
       {/if}
       {#if app.speech || a.entry.audio}
         <button
-          class="icon-btn"
-          class:busy={app.preparingAudio === a.entry.id}
+          class={['icon-btn', { busy: app.preparingAudio === a.entry.id }]}
           aria-pressed={app.listening?.id === a.entry.id}
           aria-label={app.preparingAudio === a.entry.id ? 'Preparing audio' : 'Listen'}
           title={app.preparingAudio === a.entry.id ? 'Preparing audio. Long articles take a minute' : a.entry.audio ? 'Listen (l)' : 'Read aloud (l)'}
@@ -190,7 +188,7 @@
     </div>
     <div class="progress" style:--p={progress} aria-hidden="true"></div>
 
-    <div class="scroll" class:spotlit={app.prefs.spotlight === 'paragraph'} bind:this={scroller} bind:clientHeight={viewH} onscroll={onScroll} tabindex="-1">
+    <div class={['scroll', { spotlit: app.prefs.spotlight === 'paragraph' }]} bind:this={scroller} bind:clientHeight={viewH} onscroll={onScroll} tabindex="-1">
       {#if app.prefs.spotlight === 'line'}
         <!-- A band one line tall stays clear; above and below are veiled. -->
         <div class="veil" aria-hidden="true" style:--top="{viewH * READING_LINE - lineH * 0.65}px" style:--band="{lineH * 1.3}px">
@@ -258,7 +256,7 @@
           {/if}
           {#if a.entry.content}
             <!-- Content is sanitized server-side by an allowlist before storage. -->
-            <div class="prose" class:bionic={app.prefs.bionic} class:sans={app.prefs.readFont === 'sans'} bind:this={prose}>{@html content}</div>
+            <div class={['prose', { bionic: app.prefs.bionic, sans: app.prefs.readFont === 'sans' }]} bind:this={prose}>{@html content}</div>
           {/if}
           {#if looksPartial}
             <div class="partial">
@@ -283,7 +281,7 @@
         <footer class="end">
           <span class="end-mark" aria-hidden="true"></span>
           {#if app.selectedIndex >= 0 && app.selectedIndex < app.entries.length - 1}
-            {@const next = app.entries[app.selectedIndex + 1]}
+            {const next = $derived(app.entries[app.selectedIndex + 1])}
             <button class="next" onclick={() => app.move(1)}>
               <span class="next-label">Next <kbd>j</kbd></span>
               <span class="next-title">{next.title}</span>

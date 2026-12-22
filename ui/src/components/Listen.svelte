@@ -64,6 +64,7 @@
 
 {#if now}
   <section class="listen" aria-label="Reading aloud">
+    <!-- svelte-ignore a11y_autoplay (it plays because Listen was just pressed) -->
     <audio
       bind:this={player}
       src={now.url}

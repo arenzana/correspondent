@@ -41,7 +41,7 @@
 
 <div class="pop" bind:this={el} role="menu" aria-label="Send to">
   {#each app.integrations as i (i.id)}
-    {@const d = sent.get(i.id)}
+    {const d = $derived(sent.get(i.id))}
     <button role="menuitem" onclick={() => app.sendTo(i)} title={d?.error ?? ''}>
       <span>{i.name}</span>
       {#if d}<small class={d.state}>{status(d)}</small>{/if}

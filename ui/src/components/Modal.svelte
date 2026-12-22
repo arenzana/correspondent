@@ -23,7 +23,7 @@
 <dialog
   bind:this={dialog}
   aria-label={label}
-  class:top={align === 'top'}
+  class={{ top: align === 'top' }}
   style:--w="{width}px"
   oncancel={(e) => {
     e.preventDefault()

@@ -242,8 +242,8 @@
 
         <ul class="accounts">
           {#each accounts as a (a.id)}
-            {@const self = a.id === me?.id}
-            <li class="account" class:disabled={a.disabled}>
+            {const self = $derived(a.id === me?.id)}
+            <li class={['account', { disabled: a.disabled }]}>
               <span class="avatar" aria-hidden="true">{a.username.slice(0, 1).toUpperCase()}</span>
               <span class="item">
                 <strong>{a.username}{#if a.role === 'admin'}<span class="tag">Admin</span>{/if}{#if a.disabled}<span class="tag warn">Disabled</span>{/if}{#if a.demo}<span class="tag">Demo</span>{/if}{#if self}<span class="tag">You</span>{/if}</strong>

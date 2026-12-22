@@ -111,7 +111,7 @@
       <fieldset class="found">
         <legend>{candidates.length === 1 ? 'Found one feed' : `Found ${candidates.length} feeds`}</legend>
         {#each candidates as c, i (c.url)}
-          <label class="cand" class:on={chosen === i}>
+          <label class={['cand', { on: chosen === i }]}>
             <input type="radio" name="cand" value={i} bind:group={chosen} onchange={() => (name = c.title)} />
             <FeedIcon url={c.iconUrl} title={c.title} size={20} />
             <span class="cand-body">

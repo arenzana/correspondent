@@ -9,6 +9,7 @@
   import { arrived, clock, dayKey, dayLabel } from '../lib/time'
   import { api, type Entry } from '../lib/api'
   import { swipe } from '../lib/swipe'
+  import { fromAction } from 'svelte/attachments'
   import Icon from './Icon.svelte'
   import KeyHint from './KeyHint.svelte'
   import FeedIcon from './FeedIcon.svelte'
@@ -204,7 +205,7 @@
 </script>
 
 <section class="wire" aria-label="Articles">
-  <header class="head" class:tucked={app.barsHidden} bind:offsetHeight={headH} style:--head-h="{headH}px">
+  <header class={['head', { tucked: app.barsHidden }]} bind:offsetHeight={headH} style:--head-h="{headH}px">
     <button class="icon-btn only-narrow" aria-label="Show feeds" onclick={() => app.back()}>
       <Icon name="back" />
     </button>
@@ -214,7 +215,7 @@
     <div class="titles">
       {#if renaming}
         <!-- svelte-ignore a11y_autofocus -->
-        <input class="rename" aria-label="Search name" bind:value={draft} use:focusSelect
+        <input class="rename" aria-label="Search name" bind:value={draft} {@attach fromAction(focusSelect)}
           onkeydown={(e) => {
             if (e.key === 'Enter') finishRename(true)
             else if (e.key === 'Escape') { e.stopPropagation(); finishRename(false) }
@@ -356,14 +357,12 @@
             <h2 class="day-label"><span>{g.label}</span></h2>
             <ol class="rows">
               {#each g.entries as e (e.id)}
-                {@const selected = e.id === app.selectedId}
+                {const selected = $derived(e.id === app.selectedId)}
                 <li
-                  class="row"
-                  class:read={e.read}
-                  class:selected
+                  class={['row', { read: e.read, selected }]}
                   data-id={e.id}
-                  use:arrive={e.id}
-                  use:swipe={{ onCommit: (a) => (a === 'read' ? app.setRead([e.id], !e.read) : app.setStarred(e.id, !e.starred)) }}
+                  {@attach fromAction(arrive, () => e.id)}
+                  {@attach fromAction(swipe, () => ({ onCommit: (a) => (a === 'read' ? app.setRead([e.id], !e.read) : app.setStarred(e.id, !e.starred)) }))}
                 >
                   <span class="reveal" aria-hidden="true">
                     <span class="reveal-read"><Icon name={e.read ? 'dot' : 'check'} size={18} />{e.read ? 'Unread' : 'Read'}</span>

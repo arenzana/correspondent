@@ -6,4 +6,4 @@
   let { keys, inline = false }: { keys: string; inline?: boolean } = $props()
 </script>
 
-{#if app.prefs.keyHints}<span class="keycap" class:inline aria-hidden="true">{keys}</span>{/if}
+{#if app.prefs.keyHints}<span class={['keycap', { inline }]} aria-hidden="true">{keys}</span>{/if}

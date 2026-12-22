@@ -8,7 +8,7 @@
 
 <span class="pulse" role="img" aria-label="{label}: {total} articles in the last 14 days">
   {#each days as n, i (i)}
-    <span class="bar" class:zero={n === 0} style:--v={n / peak}></span>
+    <span class={['bar', { zero: n === 0 }]} style:--v={n / peak}></span>
   {/each}
 </span>
 

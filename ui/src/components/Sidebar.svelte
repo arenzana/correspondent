@@ -69,8 +69,8 @@
   <div class="scroll">
     <ul class="views">
       {#each views as v (v.view)}
-        {@const s: Source = { kind: 'view', view: v.view }}
-        {@const n = viewCount(v.view)}
+        {const s: Source = $derived({ kind: 'view', view: v.view })}
+        {const n = $derived(viewCount(v.view))}
         <li>
           <button class="row" aria-current={active(s) ? 'page' : undefined} onclick={() => app.go(s)} title="{v.label} ({v.keys})">
             <span class="glyph"><Icon name={v.icon} size={16} /></span>
@@ -87,7 +87,7 @@
         <h2 class="group">Searches</h2>
         <ul>
           {#each app.searches as search (search.id)}
-            {@const s: Source = { kind: 'search', id: search.id }}
+            {const s: Source = $derived({ kind: 'search', id: search.id })}
             <li>
               <button class="row" aria-current={active(s) ? 'page' : undefined} onclick={() => app.go(s)} title="Articles matching “{search.query}”">
                 <span class="glyph"><Icon name="search" size={15} /></span>
@@ -101,8 +101,8 @@
     {/if}
 
     {#each app.folders as folder (folder.id)}
-      {@const feeds = grouped.get(folder.id) ?? []}
-      {@const s: Source = { kind: 'folder', id: folder.id }}
+      {const feeds = $derived(grouped.get(folder.id) ?? [])}
+      {const s: Source = $derived({ kind: 'folder', id: folder.id })}
       <section class="folder">
         <div class="folder-head">
           <button
@@ -111,7 +111,7 @@
             aria-label="{collapsed[folder.id] ? 'Expand' : 'Collapse'} {folder.name}"
             onclick={() => toggle(folder.id)}
           >
-            <span class="chev" class:open={!collapsed[folder.id]}><Icon name="chevron" size={13} /></span>
+            <span class={['chev', { open: !collapsed[folder.id] }]}><Icon name="chevron" size={13} /></span>
           </button>
           <button class="row folder-row" aria-current={active(s) ? 'page' : undefined} onclick={() => app.go(s)}>
             <span class="name">{folder.name}</span>
@@ -150,11 +150,10 @@
 </nav>
 
 {#snippet feedRow(feed: Feed)}
-  {@const s: Source = { kind: 'feed', id: feed.id }}
+  {const s: Source = $derived({ kind: 'feed', id: feed.id })}
   <li>
     <button
-      class="row feed"
-      class:stale={feed.errorCount > 0 || feed.paused}
+      class={['row feed', { stale: feed.errorCount > 0 || feed.paused }]}
       aria-current={active(s) ? 'page' : undefined}
       onclick={() => app.go(s)}
       title={feed.paused ? `${feed.title}: updates paused` : feed.errorCount > 0 ? `Last update failed: ${feed.lastError}` : feed.title}

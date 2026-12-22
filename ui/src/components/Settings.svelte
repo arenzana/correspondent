@@ -787,7 +787,7 @@
           <button class="stat" onclick={() => app.manage()}><strong>{feedStats.total}</strong><span>feeds</span></button>
           <button class="stat" onclick={() => app.manage()}><strong>{feedStats.full}</strong><span>with full articles</span></button>
           <button class="stat" onclick={() => app.manage()}><strong>{feedStats.pages}</strong><span>read from pages</span></button>
-          <button class="stat" class:warn={feedStats.failing > 0} onclick={() => app.manage()}><strong>{feedStats.failing}</strong><span>failing</span></button>
+          <button class={['stat', { warn: feedStats.failing > 0 }]} onclick={() => app.manage()}><strong>{feedStats.failing}</strong><span>failing</span></button>
         </div>
         <div class="actions-row">
           <button class="btn primary" onclick={() => app.manage()}>Open Subscriptions</button>
