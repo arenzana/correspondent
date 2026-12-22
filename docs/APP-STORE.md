@@ -64,6 +64,23 @@ password, so they get an **access code** for a **demo account**:
    Revoke) and make a new one before the next submission. It shows when it
    was last used, so you can see whether review signed in.
 
+## Listing (entered 22 Dec 2026, iOS and Mac 1.0)
+
+The text lives in App Store Connect; change it there. What was set:
+
+- **Subtitle:** Your feeds, on your own server
+- **Keywords:** feeds, news, atom, self-hosted, offline, read aloud, read
+  later, blogs, newsletters, headlines, widget. No other products' names
+  (Guideline 2.3.7), and nothing already in the app name.
+- **Promotional text** and **description:** written for this release;
+  promotional text can change at any time without review.
+- **Category:** News, then Productivity. **Price:** free, in all 175
+  territories and new ones as they come.
+- **Support URL:** https://github.com/arenzana/correspondent/issues;
+  **marketing URL:** https://github.com/arenzana/correspondent;
+  **privacy policy:** https://rss.arenzana.org/privacy
+- **Copyright:** 2026 Ismael Arenzana
+
 ## Screenshots
 
 Uploaded for 1.0 (22 Dec 2026): six iPhone 6.9", two iPad 13", two Mac.
@@ -145,13 +162,15 @@ app to work.
 
 - **Export compliance:** the app sets `ITSAppUsesNonExemptEncryption = NO`
   (HTTPS only), so no documentation is needed.
-- **Content rights:** the app shows feeds the reader subscribes to; it ships
-  with no third-party content. The demo account's sample feeds are public RSS
-  feeds read as feeds.
-- **Age rating:** your call. The app displays articles from whatever feeds a
-  reader follows, rendered in a web view, which ASC may treat as
-  unrestricted web access. Answer the questionnaire
-  honestly; the sample feeds are ordinary news, science and design sites.
+- **Content rights:** set to "uses third-party content", with the rights to
+  it: the app shows articles from the feeds a reader follows (publishers put
+  feeds out to be read this way), and loading a full article is the same
+  request a browser makes for the reader. It ships with no content of its own.
+- **Age rating:** 4+ (set 22 Dec 2026). Every content question is None, and
+  Unrestricted Web Access is No: links in an article open in Safari, not in
+  the app, and there's no chat, ads, purchases or user-generated content. If
+  review asks for a higher rating, it's a change to the questionnaire, not a
+  new build.
 - **Sign in with Apple** isn't required (Guideline 4.8 applies to apps that
   use third-party or social sign-in; Correspondent has only its own accounts).
 - **Distribution:** TestFlight stays internal for now. An Unlisted App Store
