@@ -129,13 +129,14 @@ try {
   await body.waitFor({ timeout: 10_000 })
   check((await body.textContent()).includes('Full text of dispatch 0'), 'an unread article opens with its full text')
 
+  // Opening it marked it read (queued), and starring queues a second change.
   await page.keyboard.press('s')
-  await page.getByText('1 change waiting').waitFor({ timeout: 5_000 })
-  check(true, 'starring offline queues the change ("1 change waiting")')
+  await page.getByText('2 changes waiting').waitFor({ timeout: 5_000 })
+  check(true, 'reading and starring offline queue the changes ("2 changes waiting")')
 
   console.log('Back online')
   await context.setOffline(false)
-  await page.getByText('1 change waiting').waitFor({ state: 'detached', timeout: 30_000 })
+  await page.getByText(/changes? waiting/).waitFor({ state: 'detached', timeout: 30_000 })
   check(true, 'the queued change is sent when the connection returns')
   const starred = await page.evaluate(async () => (await (await fetch('/api/v1/entries?view=starred')).json()).entries.map((e) => e.title))
   check(starred.length === 1 && starred[0] === 'Dispatch 0', 'the server has the star made offline')
@@ -208,7 +209,7 @@ try {
   check(layout.pageScroll === 0, 'scrolling the list never moves the page')
   // A shorter screen makes the same list long enough to scroll past them.
   await mobile.mouse.wheel(0, -4000)
-  await mobile.setViewportSize({ width: 390, height: 480 })
+  await mobile.setViewportSize({ width: 390, height: 400 })
   await mobile.waitForTimeout(300)
   await mobile.locator('.wire-scroll').hover()
   for (let i = 0; i < 6; i++) await mobile.mouse.wheel(0, 2000)
@@ -383,7 +384,7 @@ try {
   const adminRow = adminPage.locator('.account', { hasText: USER })
   const sawAdmin = await adminRow.waitFor({ timeout: 10_000 }).then(() => adminRow.getByText('Admin').isVisible(), () => false)
   check(sawAdmin, 'the first account is the admin and sees the admin page')
-  await adminPage.getByPlaceholder(/Who is it for/).fill('Carol')
+  await adminPage.getByPlaceholder('Who is it for? (optional, for you)').fill('Carol')
   await adminPage.getByRole('button', { name: 'Create invite link' }).click()
   const link = await adminPage.locator('.fresh code').innerText()
   check(link.startsWith(HOST + '/#/invite/'), 'an invitation link is made, shown once')
