@@ -7,6 +7,29 @@ change behaviour; the Google Reader API stays compatible throughout.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-22
+
+### Added
+
+- Access codes: an admin makes one for an account (Admin › Access codes, or
+  `correspondent access-code`); it signs in on the web and in the apps
+  through a quiet "Use an access code", is stored hashed, can expire, and
+  revoking it ends every session and token it opened.
+- Delete account, in Settings › Account on the web and in the apps,
+  confirmed with your username and password or code.
+- Demo accounts: `correspondent appreview` makes one with nine public
+  sample feeds, put back every night at 04:00 UTC. They keep no keys or
+  credentials and follow at most 25 feeds.
+- A plain privacy policy at `/privacy`.
+
+### Changed
+
+- Opening an article marks it read straight away, on the web and in the
+  apps, instead of after it has loaded and a moment has passed.
+- The apps' sign-in starts with rss.arenzana.org filled in.
+- Dependencies are current: Go modules, Svelte 5.63, TypeScript 7, Vite
+  8.4, and the Docker base images.
+
 ## [0.26.2] - 2026-12-08
 
 ### Changed
