@@ -32,11 +32,10 @@ password, so they get an **access code** for a **demo account**:
 - **Privacy policy** at `https://rss.arenzana.org/privacy`, served by the
   server as plain HTML, describing what the code really stores.
 
-> **Status (2026-12-22):** released as 0.27.0 and deployed. The `appreview`
-> account exists on rss.arenzana.org with its samples, and its access code
-> (expires 22 Mar 2027) has signed in. TestFlight build 202612221009 has it.
-> Left: steps 2 and 6 below, and the age rating (see "Other questions App
-> Store Connect asks").
+> **Status (2026-12-22):** 0.27.0 deployed; build 202612221009 (iOS and
+> macOS) submitted to Beta App Review with the `appreview` sign-in, in the
+> external group "Public" (public link enabled). Left for the App Store
+> release: step 2 below, the age rating, and the App Store listing.
 
 ## Before submitting (Isma)
 
