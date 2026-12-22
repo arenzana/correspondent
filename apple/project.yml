@@ -32,6 +32,7 @@ targets:
         destinationFilters: [iOS]
       - target: Widgets
         destinationFilters: [iOS]
+      - target: NotificationService
     entitlements:
       path: App/Correspondent.entitlements
       properties:
@@ -149,4 +150,35 @@ targets:
         PRODUCT_NAME: Widgets
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+  # Opens notifications that come through the push relay, end-to-end
+  # encrypted to the device's key (docs/PUSH-RELAY.md). The key is in the
+  # Keychain group the app shares with its extensions.
+  NotificationService:
+    type: app-extension
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: NotificationService/Sources
+    dependencies:
+      - package: CorrespondentKit
+    entitlements:
+      path: NotificationService/NotificationService.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)org.arenzana.correspondent.shared"]
+    info:
+      path: NotificationService/Info.plist
+      properties:
+        CFBundleDisplayName: Correspondent
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.arenzana.correspondent.NotificationService
+        PRODUCT_NAME: NotificationService
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Correspondent
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: YES
         SKIP_INSTALL: YES

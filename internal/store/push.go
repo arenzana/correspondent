@@ -100,19 +100,30 @@ func (s *Store) NewUnread(ctx context.Context, feedID, after int64, limit int) (
 type APNSDevice struct {
 	Token       string
 	Environment string
+	PublicKey   []byte // raw X25519 key for the push relay; nil if the app sent none
+	BundleID    string // the app that registered; "" for older builds
+	Origin      string // the address the device registered through
 }
 
-// SaveAPNSDevice registers a device token for a user (a token moves to the
-// account that last registered it).
-func (s *Store) SaveAPNSDevice(ctx context.Context, userID int64, token, environment string) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO apns_devices (token, user_id, environment, created_at) VALUES (?, ?, ?, ?)
-		ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, environment = excluded.environment`,
-		token, userID, environment, time.Now().Unix())
+// SaveAPNSDevice registers a device for a user (a token moves to the account
+// that last registered it). Each registration replaces the device's key,
+// app and origin, so an app that stops sending a key loses it here too.
+func (s *Store) SaveAPNSDevice(ctx context.Context, userID int64, d APNSDevice) error {
+	var key any
+	if len(d.PublicKey) > 0 {
+		key = d.PublicKey
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO apns_devices (token, user_id, environment, public_key, bundle_id, origin, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, environment = excluded.environment,
+		       public_key = excluded.public_key, bundle_id = excluded.bundle_id, origin = excluded.origin`,
+		d.Token, userID, d.Environment, key, d.BundleID, d.Origin, time.Now().Unix())
 	return err
 }
 
 func (s *Store) APNSDevices(ctx context.Context, userID int64) ([]APNSDevice, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT token, environment FROM apns_devices WHERE user_id = ? ORDER BY created_at`, userID)
+	rows, err := s.db.QueryContext(ctx, `SELECT token, environment, public_key, bundle_id, origin FROM apns_devices
+		WHERE user_id = ? ORDER BY created_at`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +131,7 @@ func (s *Store) APNSDevices(ctx context.Context, userID int64) ([]APNSDevice, er
 	var out []APNSDevice
 	for rows.Next() {
 		var d APNSDevice
-		if err := rows.Scan(&d.Token, &d.Environment); err != nil {
+		if err := rows.Scan(&d.Token, &d.Environment, &d.PublicKey, &d.BundleID, &d.Origin); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

@@ -35,9 +35,11 @@ export_plist() {
   if [ "$1" = ios ]; then
     profiles='<key>org.arenzana.correspondent</key><string>Correspondent App Store</string>
       <key>org.arenzana.correspondent.share</key><string>Correspondent Share App Store</string>
-      <key>org.arenzana.correspondent.widgets</key><string>Correspondent Widgets App Store</string>'
+      <key>org.arenzana.correspondent.widgets</key><string>Correspondent Widgets App Store</string>
+      <key>org.arenzana.correspondent.NotificationService</key><string>Correspondent NotificationService App Store</string>'
   else
-    profiles='<key>org.arenzana.correspondent</key><string>Correspondent Mac App Store</string>'
+    profiles='<key>org.arenzana.correspondent</key><string>Correspondent Mac App Store</string>
+      <key>org.arenzana.correspondent.NotificationService</key><string>Correspondent NotificationService Mac App Store</string>'
     installer='<key>installerSigningCertificate</key><string>3rd Party Mac Developer Installer</string>'
   fi
   cat > "$work/export-$1.plist" <<PLIST

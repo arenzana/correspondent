@@ -122,6 +122,7 @@ docker compose exec correspondent /correspondent version
 | `CORRESPONDENT_NO_POLL` | | `1` to serve without fetching feeds (used during migration) |
 | `CORRESPONDENT_IMAGE_CACHE_MB` | `512` | Disk for proxied images; `0` turns the image proxy off and images load straight from their sites |
 | `CORRESPONDENT_PUBLIC_URL` | | The https address readers use; turns on passkeys (they're bound to it) and appears in invitation links |
+| `CORRESPONDENT_PUSH_RELAY` | `https://push.arenzana.org` | Without an APNs key, notifications for the Apple apps go through this push relay, end-to-end encrypted to each device ([docs/PUSH-RELAY.md](docs/PUSH-RELAY.md)); `off` turns them off |
 | `CORRESPONDENT_PRIVACY_CONTACT` | | Who answers privacy questions (an email address or a link), shown on the server's `/privacy` page |
 | `CORRESPONDENT_INTEGRATIONS_ALLOW` | | Comma-separated CIDRs of your own networks that readers' integrations may reach, such as a tailnet's `100.64.0.0/10`, for a Wallabag or Linkding there; also allows `http://` addresses. Feeds stay blocked from private networks |
 | `CORRESPONDENT_TYPESAFE_KEY` | | A TypeSafe API key (or `CORRESPONDENT_TYPESAFE_KEY_FILE`, a file holding it): Jev also finds website material at new articles' ends. Usually two to four questions of about 500 tokens each per new article; without a key, rules alone tidy articles |

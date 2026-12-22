@@ -36,6 +36,7 @@ cat > "$work/export.plist" <<PLIST
   <key>signingCertificate</key><string>Developer ID Application</string>
   <key>provisioningProfiles</key><dict>
     <key>org.arenzana.correspondent</key><string>Correspondent Developer ID</string>
+    <key>org.arenzana.correspondent.NotificationService</key><string>Correspondent NotificationService Developer ID</string>
   </dict>
   <key>teamID</key><string>76L847LW9X</string>
 </dict></plist>

@@ -174,6 +174,8 @@ final class AppModel {
         let (token, user) = try await Client.signIn(server: server, username: username, password: password, code: code, device: Self.deviceName)
         let account = Account(server: server, username: user)
         try account.save(token: token)
+        // A new push key for each sign-in; start registers it.
+        if notificationsOn { PushKeys.shared.rotate() }
         start(account: account, token: token)
         await refreshTree()
         await load()
@@ -201,6 +203,7 @@ final class AppModel {
     /// queued changes and what's on screen.
     private func forgetDevice() async {
         account?.forget()
+        PushKeys.shared.setServer(nil)
         await offline?.clear()
         await outbox?.clear()
         outboxCount = 0
@@ -223,6 +226,8 @@ final class AppModel {
     private func start(account: Account, token: String) {
         self.account = account
         client = Client(server: account.server, token: token)
+        // The Notification Service Extension opens only this server's notifications.
+        PushKeys.shared.setServer(account.server)
         offline = OfflineStore(account: account.key)
         outbox = Outbox(account: account.key)
         watchNetwork()
@@ -231,7 +236,9 @@ final class AppModel {
         Task {
             if let me = try? await client?.me() { speechConfigured = me.speech != nil; self.me = me }
             await loadIntegrations()
-            notificationsAvailable = await client?.appleNotificationsAvailable() ?? false
+            let push = await client?.pushSupport()
+            notificationsAvailable = push?.apple ?? false
+            notificationsViaRelay = push?.relay ?? false
             // Re-register each launch: tokens can change.
             if notificationsOn, notificationsAvailable { _ = await Notifications.shared.enable() }
             if let me = try? await client?.me(), let p = me.prefs {
@@ -993,15 +1000,19 @@ final class AppModel {
 
     // MARK: Notifications
 
-    /// Whether the server can notify the Apple apps (it has an APNs key).
+    /// Whether the server can notify the Apple apps: with its own APNs key,
+    /// or through the push relay (notificationsViaRelay). The device's
+    /// public key is registered either way, so a server that later loses
+    /// its key can still reach it through the relay.
     var notificationsAvailable = false
+    var notificationsViaRelay = false
     var notificationsOn: Bool = UserDefaults.standard.bool(forKey: "notifications") {
         didSet { UserDefaults.standard.set(notificationsOn, forKey: "notifications") }
     }
 
     func setNotifications(_ on: Bool) async {
         if on {
-            guard await Notifications.shared.enable() else {
+            guard await Notifications.shared.enable(newKey: true) else {
                 show("Allow notifications for Correspondent in the Settings app first.")
                 return
             }

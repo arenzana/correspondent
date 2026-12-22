@@ -7,6 +7,21 @@ change behaviour; the Google Reader API stays compatible throughout.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-22
+
+### Added
+
+- Notifications in the App Store apps from any server, not only one holding
+  Correspondent's APNs key. A server without the key sends through the push
+  relay at push.arenzana.org, registering by itself the first time;
+  `CORRESPONDENT_PUSH_RELAY` sets another relay or `off`. Each notification
+  is end-to-end encrypted to the device (HPKE, X25519), so the relay sees
+  only a device token and ciphertext; a new notification service extension
+  in the apps opens it. Servers with their own key send directly, as
+  before. See docs/PUSH-RELAY.md.
+- The apps make a device key for notifications (kept in the Keychain, new
+  on each sign-in) and send it with the device token.
+
 ## [0.27.1] - 2026-12-22
 
 ### Changed

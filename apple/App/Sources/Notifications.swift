@@ -25,11 +25,14 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
         #endif
     }
 
-    /// Asks permission and registers for remote notifications.
-    func enable() async -> Bool {
+    /// Asks permission and registers for remote notifications. newKey
+    /// makes a new push key first (notifications turned back on); the
+    /// previous one keeps opening what's on its way for 7 days.
+    func enable(newKey: Bool = false) async -> Bool {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return false }
+        if newKey { PushKeys.shared.rotate() }
         #if os(iOS)
         UIApplication.shared.registerForRemoteNotifications()
         #else
@@ -50,9 +53,14 @@ final class Notifications: NSObject, UNUserNotificationCenterDelegate {
     func registered(_ deviceToken: Data) {
         let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
         token = hex
+        // The device's push key (made now if there's none): a server
+        // without Apple's key sends through the relay, sealed to it, and
+        // the Notification Service Extension opens it (docs/PUSH-RELAY.md).
+        let publicKey = PushRelay.publicKeyString(PushKeys.shared.current())
         Task {
             do {
-                try await app?.client?.registerDevice(hex, environment: Self.environment)
+                try await app?.client?.registerDevice(hex, environment: Self.environment,
+                                                      publicKey: publicKey, bundleId: Bundle.main.bundleIdentifier)
             } catch {
                 app?.show("Couldn't turn on notifications. \(error.localizedDescription)")
             }

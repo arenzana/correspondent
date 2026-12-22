@@ -35,6 +35,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -54,6 +55,7 @@ import (
 	"github.com/arenzana/correspondent/internal/integrations"
 	"github.com/arenzana/correspondent/internal/migrate"
 	"github.com/arenzana/correspondent/internal/push"
+	"github.com/arenzana/correspondent/internal/push/relayclient"
 	"github.com/arenzana/correspondent/internal/ratelimit"
 	"github.com/arenzana/correspondent/internal/secretbox"
 	"github.com/arenzana/correspondent/internal/server"
@@ -334,6 +336,9 @@ func serve(ctx context.Context, log *slog.Logger, st *store.Store, ing *ingest.S
 	// One limiter for both sign-in paths: 10 failures per client per 10 minutes.
 	limiter := ratelimit.New(10, 10*time.Minute)
 	notifier := &push.Notifier{Store: st, Log: log, APNS: appleNotifications(log)}
+	if notifier.APNS == nil {
+		notifier.Relay = pushRelay(log, st, keyring, publicURL)
+	}
 	a := &api.API{Store: st, Ingest: ing, Log: log, Secure: secure, Limiter: limiter, ClientIP: ip, Push: notifier, Images: images,
 		Keyring: keyring, AITransport: ing.Fetch.Transport(), WebAuthn: wa, DataDir: dataDir, PublicURL: publicURL, Integrations: integ,
 		PrivacyContact: os.Getenv("CORRESPONDENT_PRIVACY_CONTACT")}
@@ -662,6 +667,24 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+// pushRelay sends to the Apple apps through the push relay when the server
+// has no APNs key: CORRESPONDENT_PUSH_RELAY is the relay's address, or "off".
+// The server registers with the relay the first time it sends.
+func pushRelay(log *slog.Logger, st *store.Store, keyring *secretbox.Box, publicURL string) *push.Relay {
+	base := envOr("CORRESPONDENT_PUSH_RELAY", relayclient.DefaultBaseURL)
+	if base == "off" {
+		log.Info("apple notifications are off (CORRESPONDENT_PUSH_RELAY=off)")
+		return nil
+	}
+	if u, err := url.Parse(base); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		log.Warn("apple notifications are off: CORRESPONDENT_PUSH_RELAY is not an address", "value", base)
+		return nil
+	}
+	log.Info("apple notifications go through the push relay", "relay", base)
+	return &push.Relay{Store: st, Log: log, Keyring: keyring, BaseURL: base, Origin: publicURL,
+		UserAgent: "correspondent/" + version.Version}
 }
 
 // appleNotifications sends to the Apple apps when the server has an APNs

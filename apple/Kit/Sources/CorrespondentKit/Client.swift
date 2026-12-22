@@ -295,17 +295,46 @@ public final class Client: Sendable {
 
     // MARK: Notifications
 
+    /// How this server can notify the Apple apps: at all (`apple`), and
+    /// whether through the push relay (`relay`), end-to-end encrypted to
+    /// the device's public key.
+    public struct PushSupport: Decodable, Sendable, Equatable {
+        public var apple: Bool
+        public var relay: Bool
+
+        public init(apple: Bool, relay: Bool) {
+            self.apple = apple
+            self.relay = relay
+        }
+
+        enum CodingKeys: String, CodingKey { case apple, relay }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            apple = try c.decodeIfPresent(Bool.self, forKey: .apple) ?? false
+            relay = try c.decodeIfPresent(Bool.self, forKey: .relay) ?? false
+        }
+    }
+
+    public func pushSupport() async -> PushSupport {
+        let out: PushSupport? = try? await call("GET", "/push")
+        return out ?? PushSupport(apple: false, relay: false)
+    }
+
     /// Whether this server can notify the Apple apps.
     public func appleNotificationsAvailable() async -> Bool {
-        struct Out: Decodable { var apple: Bool? }
-        let out: Out? = try? await call("GET", "/push")
-        return out?.apple ?? false
+        await pushSupport().apple
     }
 
     /// Registers this device's APNs token (hex); environment is
-    /// production or sandbox (development builds).
-    public func registerDevice(_ token: String, environment: String) async throws {
-        let _: Empty = try await call("POST", "/push/apple", body: ["token": token, "environment": environment])
+    /// production or sandbox (development builds). publicKey is the
+    /// device's push key (standard base64 of its 32 raw X25519 bytes) and
+    /// bundleId the app's, which the server gives the relay as the topic.
+    public func registerDevice(_ token: String, environment: String, publicKey: String? = nil, bundleId: String? = nil) async throws {
+        var body = ["token": token, "environment": environment]
+        if let publicKey { body["publicKey"] = publicKey }
+        if let bundleId { body["bundleId"] = bundleId }
+        let _: Empty = try await call("POST", "/push/apple", body: body)
     }
 
     public func unregisterDevice(_ token: String) async throws {

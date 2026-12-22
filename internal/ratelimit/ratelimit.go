@@ -126,6 +126,17 @@ func (c ClientIP) Of(r *http.Request) string {
 	return host
 }
 
+// FromProxy reports whether the request's direct peer is a trusted proxy,
+// whose forwarded headers may be believed.
+func (c ClientIP) FromProxy(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(host)
+	return err == nil && c.trusted(peer)
+}
+
 func (c ClientIP) trusted(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	for _, p := range c.Trusted {

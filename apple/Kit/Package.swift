@@ -9,6 +9,8 @@ let package = Package(
     products: [.library(name: "CorrespondentKit", targets: ["CorrespondentKit"])],
     targets: [
         .target(name: "CorrespondentKit"),
-        .testTarget(name: "CorrespondentKitTests", dependencies: ["CorrespondentKit"]),
+        .testTarget(name: "CorrespondentKitTests", dependencies: ["CorrespondentKit"],
+                    // The push relay's test vectors (~/dev/wilco-push testvectors/v1.json).
+                    resources: [.copy("Resources/v1.json")]),
     ]
 )

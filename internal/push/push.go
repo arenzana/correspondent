@@ -71,6 +71,9 @@ type Notifier struct {
 	HTTP  *http.Client
 	// APNS sends to the Apple apps; nil when the server has no APNs key.
 	APNS *apns.Client
+	// Relay sends to the Apple apps through the push relay when APNS is nil;
+	// nil when the relay is off.
+	Relay *Relay
 	// Allowed overrides AllowedEndpoint (tests only).
 	Allowed func(string) bool
 }
@@ -178,10 +181,26 @@ func (n *Notifier) Send(ctx context.Context, userID int64, p Payload) (int, erro
 	return sent, nil
 }
 
-// sendApple delivers to the user's Apple devices, forgetting the ones
-// Apple says are gone.
+// Apple reports whether the server can notify the Apple apps, and whether
+// it does so through the push relay (the apps then send a public key).
+func (n *Notifier) Apple() (ok, relay bool) {
+	switch {
+	case n.APNS != nil:
+		return true, false
+	case n.Relay != nil:
+		return true, true
+	}
+	return false, false
+}
+
+// sendApple delivers to the user's Apple devices, directly with the
+// server's APNs key or else through the relay, forgetting the devices Apple
+// says are gone.
 func (n *Notifier) sendApple(ctx context.Context, userID int64, p Payload) int {
 	if n.APNS == nil {
+		if n.Relay != nil {
+			return n.Relay.Send(ctx, userID, p)
+		}
 		return 0
 	}
 	devices, err := n.Store.APNSDevices(ctx, userID)
