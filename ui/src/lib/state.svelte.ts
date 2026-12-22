@@ -248,7 +248,6 @@ class AppState {
     this.source.kind === 'view' ? this.source.view === 'unread' : this.prefs.unreadOnly,
   )
 
-  private dwell: ReturnType<typeof setTimeout> | undefined
   private loadSeq = 0
   private toastSeq = 0
 
@@ -543,7 +542,6 @@ class AppState {
       : action === 'unstar' ? { starred: false }
       : null
     if (!change) return
-    if (action === 'read' && this.selectedId && ids.includes(this.selectedId)) clearTimeout(this.dwell)
     this.patch(ids, change)
     offline.patchEntries(ids, change).catch(() => {})
     this.refreshTreeSoon()
@@ -990,9 +988,10 @@ class AppState {
   }
 
   private async openArticle(id: ID) {
-    clearTimeout(this.dwell)
     this.articleError = ''
     const summary = this.entries.find((e) => e.id === id)
+    // Read the moment it's chosen, not once it has loaded.
+    if (this.prefs.markOnOpen && summary && !summary.read) this.setRead([id], true)
     if (summary) this.article = { entry: { ...summary, content: undefined }, enclosures: [] }
     try {
       const r = await api.entry(id)
@@ -1017,14 +1016,8 @@ class AppState {
         return
       }
     }
-    // Mark read after a short, cancelable dwell rather than instantly, so
-    // skimming past with j/k does not consume articles.
-    const entry = this.entries.find((e) => e.id === id) ?? this.article?.entry
-    if (this.prefs.markOnOpen && entry && !entry.read) {
-      this.dwell = setTimeout(() => {
-        if (this.selectedId === id) this.setRead([id], true)
-      }, 900)
-    }
+    // Opened from somewhere the list doesn't hold (a link, a search).
+    if (this.prefs.markOnOpen && !summary && this.article && !this.article.entry.read) this.setRead([id], true)
   }
 
   move(delta: 1 | -1, unreadOnly = false) {
@@ -1055,7 +1048,6 @@ class AppState {
   /** Closes the open article, back to the list (Esc). */
   closeArticle() {
     if (!this.selectedId && !this.article) return
-    clearTimeout(this.dwell)
     this.selectedId = null
     this.article = null
     this.pane = 'list'
@@ -1135,7 +1127,6 @@ class AppState {
   toggleRead() {
     const e = this.entries.find((x) => x.id === this.selectedId) ?? this.article?.entry
     if (!e) return
-    clearTimeout(this.dwell)
     this.setRead([e.id], !e.read)
   }
 

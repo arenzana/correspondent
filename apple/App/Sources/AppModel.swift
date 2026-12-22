@@ -82,7 +82,6 @@ final class AppModel {
     private var pathMonitor: NWPathMonitor?
     private var retryTask: Task<Void, Never>?
     private var liveTask: Task<Void, Never>?
-    private var dwell: Task<Void, Never>?
     private var loadSeq = 0
 
     // MARK: Derived
@@ -471,14 +470,17 @@ final class AppModel {
 
     func select(_ id: EntryID) async {
         guard let client else { return }
-        dwell?.cancel()
         let from = selectedID.flatMap { old in entries.firstIndex { $0.id == old } }
         let to = entries.firstIndex { $0.id == id }
         selectionStep = from.flatMap { a in to.map { b in b == a ? 0 : (b > a ? 1 : -1) } } ?? 0
         selectedID = id
         summaryOpen = false
         articleError = ""
-        if let row = entries.first(where: { $0.id == id }) { article = row }
+        if let row = entries.first(where: { $0.id == id }) {
+            article = row
+            // Read the moment it's chosen, not once it has loaded.
+            if prefs.markOnOpen, !row.read { Task { await setRead([id], true) } }
+        }
         do {
             let e = try await client.entry(id)
             guard selectedID == id else { return }
@@ -495,13 +497,8 @@ final class AppModel {
                 return
             }
         }
-        // Read after a short, cancellable dwell, so skimming doesn't consume articles.
-        if prefs.markOnOpen, let e = entries.first(where: { $0.id == id }) ?? article, !e.read {
-            dwell = Task {
-                try? await Task.sleep(for: .milliseconds(900))
-                if !Task.isCancelled, selectedID == id { await setRead([id], true) }
-            }
-        }
+        // Opened from somewhere the list doesn't hold (a link, a search).
+        if prefs.markOnOpen, !entries.contains(where: { $0.id == id }), let e = article, !e.read { await setRead([id], true) }
     }
 
     /// Moves to the next or previous article in the list (j / k).
@@ -519,7 +516,6 @@ final class AppModel {
     }
 
     func closeArticle() {
-        dwell?.cancel()
         selectedID = nil
         article = nil
     }
@@ -761,7 +757,6 @@ final class AppModel {
 
     func toggleRead(_ id: EntryID) async {
         guard let e = entries.first(where: { $0.id == id }) ?? article else { return }
-        dwell?.cancel()
         await setRead([id], !e.read)
     }
 

@@ -203,7 +203,7 @@ struct SettingsView: View {
 
                 toggle("Show unread only in feeds and folders", "Today, Starred and All articles always show everything.",
                        isOn: app.prefs.unreadOnly) { v in app.setPrefs({ $0.unreadOnly = v }, ["unreadOnly": v]) }
-                toggle("Mark as read when opened", "After a moment, so skimming past doesn't read them.",
+                toggle("Mark as read when opened", "As soon as an article is chosen.",
                        isOn: app.prefs.markOnOpen) { v in app.setPrefs({ $0.markOnOpen = v }, ["markOnOpen": v]) }
                 toggle("Skip sponsored posts", "Posts titled “Sponsor:” and the like arrive already read, here and in Reeder.",
                        isOn: app.prefs.skipSponsored) { v in app.setPrefs({ $0.skipSponsored = v }, ["skipSponsored": v]) }
