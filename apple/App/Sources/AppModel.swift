@@ -1066,7 +1066,9 @@ final class AppModel {
             WidgetCenter.shared.reloadAllTimelines()
         }
         #if os(iOS)
-        try? await UNUserNotificationCenter.current().setBadgeCount(n)
+        // Not awaited: on a fresh install it can wait on the system, and
+        // nothing should wait for the badge.
+        Task { try? await UNUserNotificationCenter.current().setBadgeCount(n) }
         #else
         NSApplication.shared.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
         #endif

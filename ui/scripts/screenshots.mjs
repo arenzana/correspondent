@@ -4,10 +4,14 @@
 // It serves fixture feeds on a local port, starts a throwaway Correspondent
 // against a temporary data directory, signs in, and captures each screen with
 // the locally installed Chrome. Run with `make screenshots`.
+//
+// With `--serve <file>` it takes no screenshots: it sets up the same server,
+// writes {server, token, hero} to <file> for the Apple apps' captures
+// (apple/scripts/appstore), and keeps running until stopped.
 
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -15,10 +19,20 @@ import { chromium } from 'playwright-core'
 const root = resolve(import.meta.dirname, '../..')
 const out = join(root, 'docs/screenshots')
 const bin = join(root, 'bin/correspondent')
-const APP = 'http://127.0.0.1:8099'
-const FEEDS = 'http://127.0.0.1:8098'
+// SHOTS_PORT moves both ports (the server on it, the feeds one below) when 8099 is taken.
+const PORT = Number(process.env.SHOTS_PORT || 8099)
+const APP = `http://127.0.0.1:${PORT}`
+const FEEDS = `http://127.0.0.1:${PORT - 1}`
 const USER = 'reader'
 const PASSWORD = 'screenshot-password'
+const serveFile = process.argv.includes('--serve') ? resolve(process.argv[process.argv.indexOf('--serve') + 1]) : ''
+// The apps can't draw SVG: pictures and icons go to them as PNG.
+const IMG = serveFile ? 'png' : 'svg'
+const png = new Map()
+function toPNG(svg) {
+  if (!png.has(svg)) png.set(svg, execFileSync('rsvg-convert', ['--zoom', '2', '--format', 'png'], { input: svg }))
+  return png.get(svg)
+}
 
 // ---------------------------------------------------------------- fixtures
 
@@ -61,7 +75,7 @@ const longform = [
   p(
     'The instinct is to build faster filters. But speed is rarely the problem. The problem is that a fast stream pushes everything to the same weight, and a reader who cannot tell a bulletin from an essay ends up skimming both.',
   ),
-  `<figure><img src="${FEEDS}/art/7.svg" alt="Abstract composition of overlapping blue and amber shapes"><figcaption>The morning desk at a regional broadcaster, rebuilt around a single shared timeline.</figcaption></figure>`,
+  `<figure><img src="${FEEDS}/art/7.${IMG}" alt="Abstract composition of overlapping blue and amber shapes"><figcaption>The morning desk at a regional broadcaster, rebuilt around a single shared timeline.</figcaption></figure>`,
   p(
     'Good reading tools separate two moments that most software collapses into one: noticing that something arrived, and deciding to give it your attention. The first should be cheap and quiet. The second deserves a full page, generous type and no distractions.',
   ),
@@ -105,7 +119,7 @@ function rss(feed) {
   const items = articles
     .filter((a) => a[0] === feed.slug)
     .map(([, h, title, excerpt, body, img], i) => {
-      const thumb = img ? `<p><img src="${FEEDS}/art/${img}.svg" alt=""></p>` : ''
+      const thumb = img ? `<p><img src="${FEEDS}/art/${img}.${IMG}" alt=""></p>` : ''
       return `<item>
   <title>${title.replace(/&/g, '&amp;')}</title>
   <link>${FEEDS}/${feed.slug}/${i}</link>
@@ -120,7 +134,7 @@ function rss(feed) {
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
 <title>${feed.title.replace(/&/g, '&amp;')}</title><link>${FEEDS}/${feed.slug}/</link>
 <description>Invented feed for screenshots</description>
-<image><url>${FEEDS}/icon/${feed.slug}.svg</url><title>x</title><link>${FEEDS}/${feed.slug}/</link></image>
+<image><url>${FEEDS}/icon/${feed.slug}.${IMG}</url><title>x</title><link>${FEEDS}/${feed.slug}/</link></image>
 ${items}
 </channel></rss>`
 }
@@ -142,13 +156,20 @@ function opml() {
 }
 
 const fixtures = createServer((req, res) => {
+  try { serveFixture(req, res) } catch (e) { console.error('fixture', req.url, e.message); res.writeHead(500).end() }
+})
+function serveFixture(req, res) {
   const url = req.url ?? '/'
   let m
-  if ((m = url.match(/^\/art\/(\d+)\.svg$/))) {
-    res.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(art(Number(m[1])))
-  } else if ((m = url.match(/^\/icon\/([\w-]+)\.svg$/))) {
+  if ((m = url.match(/^\/art\/(\d+)\.(svg|png)$/))) {
+    const svg = art(Number(m[1]))
+    if (m[2] === 'png') res.writeHead(200, { 'Content-Type': 'image/png' }).end(toPNG(svg))
+    else res.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(svg)
+  } else if ((m = url.match(/^\/icon\/([\w-]+)\.(svg|png)$/))) {
     const f = feeds.find((x) => x.slug === m[1])
-    res.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(icon(f?.letter ?? '?', f?.hue ?? 0))
+    const svg = icon(f?.letter ?? '?', f?.hue ?? 0)
+    if (m[2] === 'png') res.writeHead(200, { 'Content-Type': 'image/png' }).end(toPNG(svg))
+    else res.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end(svg)
   } else if ((m = url.match(/^\/([\w-]+)\.xml$/))) {
     const f = feeds.find((x) => x.slug === m[1])
     if (!f) return res.writeHead(404).end()
@@ -156,7 +177,7 @@ const fixtures = createServer((req, res) => {
   } else {
     res.writeHead(404).end()
   }
-})
+}
 
 // --------------------------------------------------------------------- run
 
@@ -165,7 +186,7 @@ const run = (args, input) => execFileSync(bin, [...args, '-data', data], { input
 let server
 
 try {
-  await new Promise((r) => fixtures.listen(8098, '127.0.0.1', r))
+  await new Promise((r) => fixtures.listen(PORT - 1, '127.0.0.1', r))
   run(['user', 'add', USER], PASSWORD + '\n')
   // Other readers on the server, for the admin page.
   run(['user', 'add', 'marguerite'], 'another-password-1\n')
@@ -174,9 +195,10 @@ try {
   await import('node:fs').then((fs) => fs.writeFileSync(opmlPath, opml()))
   run(['import-freshrss', USER, '-opml', opmlPath])
 
-  server = spawn(bin, ['serve', '-addr', '127.0.0.1:8099', '-data', data, '-insecure-cookies', '-allow-private-feeds'], {
+  const serve = () => spawn(bin, ['serve', '-addr', `127.0.0.1:${PORT}`, '-data', data, '-insecure-cookies', '-allow-private-feeds'], {
     stdio: ['ignore', 'ignore', 'inherit'],
   })
+  server = serve()
 
   const browser = await chromium.launch({ channel: 'chrome' })
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
@@ -197,6 +219,24 @@ try {
     await new Promise((r) => setTimeout(r, 200))
   }
 
+  // Lists are in the order articles arrived, and they all arrived in this
+  // first poll: give each the arrival its publication date implies (an ID is
+  // the arrival in microseconds), with the server stopped.
+  await new Promise((r) => { server.once('exit', r); server.kill() })
+  // Feeds show their address: give each an invented one (example.com is
+  // reserved for this), and no further polls while the screenshots are taken.
+  const local = `${FEEDS}/`
+  execFileSync('sqlite3', [join(data, 'correspondent.db'), `UPDATE entries SET id = published_at * 1000000 + id % 1000;
+    UPDATE feeds SET site_url = 'https://' || replace(replace(url, '${local}', ''), '.xml', '') || '.example.com/',
+      url = 'https://' || replace(replace(url, '${local}', ''), '.xml', '') || '.example.com/feed.xml',
+      next_fetch_at = 4102444800;`])
+  server = serve()
+  for (let i = 0; ; i++) {
+    try { if ((await api.get(`${APP}/api/v1/tree`)).ok()) break } catch {}
+    if (i > 50) throw new Error('server did not restart')
+    await new Promise((r) => setTimeout(r, 200))
+  }
+
   // A realistic mix of states: a few read, a couple starred.
   const { entries } = await (await api.get(`${APP}/api/v1/entries?view=all&limit=100`)).json()
   const byTitle = (t) => entries.find((e) => e.title.startsWith(t)).id
@@ -213,6 +253,20 @@ try {
   await patchFeed('Field Notes', { notify: true })
 
   const prefs = (p) => api.put(`${APP}/api/v1/prefs`, { headers: { 'X-Correspondent': '1' }, data: { markOnOpen: false, ...p } })
+
+  if (serveFile) {
+    await prefs({ theme: 'day' })
+    const { token } = await (await api.post(`${APP}/api/v1/tokens`, { headers: { 'X-Correspondent': '1' }, data: { name: 'App Store captures', scope: 'write' } })).json()
+    // The captures open articles, which reads them: they put this state back.
+    const read = (await (await api.get(`${APP}/api/v1/entries?view=all&limit=100`)).json()).entries.filter((e) => e.read).map((e) => e.id)
+    writeFileSync(serveFile, JSON.stringify({ server: APP, token, hero, read }))
+    console.log('serving', APP, 'until stopped')
+    await browser.close()
+    await new Promise((r) => { process.once('SIGINT', r); process.once('SIGTERM', r) })
+    server.kill()
+    rmSync(data, { recursive: true, force: true })
+    process.exit(0)
+  }
   const page = await ctx.newPage()
 
   async function shot(name, { theme = 'day', hash = `#/unread/e/${hero}`, viewport, setup } = {}) {

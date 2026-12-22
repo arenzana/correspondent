@@ -64,6 +64,11 @@ password, so they get an **access code** for a **demo account**:
    Revoke) and make a new one before the next submission. It shows when it
    was last used, so you can see whether review signed in.
 
+## Screenshots
+
+Uploaded for 1.0 (22 Dec 2026): six iPhone 6.9", two iPad 13", two Mac.
+To remake them, see `apple/scripts/appstore/README.md`.
+
 ## App Review Information
 
 **Sign-in required:** yes.

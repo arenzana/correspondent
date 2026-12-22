@@ -392,12 +392,24 @@ struct PhoneLayout: View {
     enum Screen: Hashable { case list, article }
     @State private var tab: TabID = {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["CORR_TAB"] == "settings" { return .settings }
+        switch ProcessInfo.processInfo.environment["CORR_TAB"] {
+        case "settings": return .settings
+        case "feeds": return .feeds
+        case "starred": return .starred
+        case "search": return .search
+        default: break
+        }
         #endif
         return .unread
     }()
     @State private var feedsPath: [Screen] = []
-    @State private var managing = false
+    @State private var managing = {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["CORR_MANAGE"] != nil
+        #else
+        false
+        #endif
+    }()
     @State private var adding = false
     @State private var unreadPath: [Screen] = {
         #if DEBUG

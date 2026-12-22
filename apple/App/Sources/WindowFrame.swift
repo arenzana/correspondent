@@ -20,6 +20,15 @@ struct RemembersFrame: NSViewRepresentable {
             // frame saved under the name, and AppKit then saves each move and
             // resize. It fails, harmlessly, when another window has the name.
             DispatchQueue.main.async {
+                #if DEBUG
+                // Screenshots: a fixed size (CORR_WINDOW=1440x900), and the
+                // reader's saved frame left alone.
+                if let size = ProcessInfo.processInfo.environment["CORR_WINDOW"]?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+                    window.setContentSize(NSSize(width: size[0], height: size[1]))
+                    window.center()
+                    return
+                }
+                #endif
                 guard window.frameAutosaveName != RemembersFrame.name else { return }
                 if window.setFrameAutosaveName(RemembersFrame.name) {
                     window.setFrameUsingName(RemembersFrame.name)
