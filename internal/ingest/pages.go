@@ -29,6 +29,9 @@ func (s *Service) Discover(ctx context.Context, userID int64, raw string) ([]Can
 	if p, err := feed.Parse(resp.Body, resp.FinalURL); err == nil {
 		return []Candidate{candidate(resp.FinalURL, p)}, nil
 	}
+	if c, ok := textCandidate(resp); ok {
+		return []Candidate{c}, nil
+	}
 	var out []Candidate
 	links := feed.Discover(resp.Body, resp.FinalURL)
 	for _, l := range links[:min(len(links), 4)] {

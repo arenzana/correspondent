@@ -2,10 +2,47 @@
 
 All notable changes to Correspondent are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/). Until 1.0, minor versions may
+[Semantic Versioning](https://semver.org/). Before 1.0, minor versions could
 change behaviour; the Google Reader API stays compatible throughout.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-24
+
+The first stable release.
+
+### Added
+
+- Follow a plain text file (a changelog, a policy, a word list): add its
+  address like any feed's. Its first version is an article, and each change
+  after that is one showing the lines added and removed.
+- Apps using the Google Reader API can rename and delete folders
+  (`rename-tag`, `disable-tag`). A deleted folder's feeds stay subscribed.
+- Dates from Dublin Core's `created`, `issued`, `available` and `modified`,
+  for feeds that give no other.
+
+### Fixed
+
+- Marking all as read in Starred marked every article read, in every feed.
+  It now marks only the starred ones.
+- The Google Reader API's `it` filter replaced the stream's own, so asking
+  for starred articles that are read returned all read articles. They now
+  combine, and `unread` works in `it` and `xt`.
+- Folders sent as `user/<name>/label/…` rather than `user/-/label/…` when
+  moving a feed created a folder with that whole name.
+- With `CORRESPONDENT_RETENTION_DAYS` set, read articles still listed by a
+  feed that had answered "not modified", or failed, for that long were
+  deleted, and came back as unread when it next changed.
+- JSON Feed items with only `content_text` keep their paragraphs, and a
+  literal `<b>` in them is text.
+- Images that a feed gives only as `srcset`, a `<picture>`'s sources or a
+  lazy-loading `data-src` are shown.
+
+### Security
+
+- Fetching refuses more reserved address ranges, among them the IPv6 forms
+  that carry an IPv4 address (6to4, Teredo, local-use NAT64,
+  IPv4-compatible) and could reach a private network where they're routed.
 
 ## [0.28.0] - 2026-12-22
 

@@ -13,6 +13,7 @@ import (
 const (
 	itemPrefix  = "tag:google.com,2005:reader/item/"
 	stateRead   = "user/-/state/com.google/read"
+	stateUnread = "user/-/state/com.google/unread"
 	stateStar   = "user/-/state/com.google/starred"
 	stateList   = "user/-/state/com.google/reading-list"
 	labelPrefix = "user/-/label/"

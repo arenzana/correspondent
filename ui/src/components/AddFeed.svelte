@@ -117,9 +117,13 @@
             <span class="cand-body">
               <span class="cand-title">{c.title || c.url}</span>
               {#if c.description}<span class="cand-desc">{c.description}</span>{/if}
-              <span class="cand-meta">
-                {c.itemCount} recent {c.itemCount === 1 ? 'article' : 'articles'}{#if c.latestAt}, latest {relative(c.latestAt)}{/if}
-              </span>
+              {#if c.text}
+                <span class="cand-page">A text file. You get an article with what changed each time it does.</span>
+              {:else}
+                <span class="cand-meta">
+                  {c.itemCount} recent {c.itemCount === 1 ? 'article' : 'articles'}{#if c.latestAt}, latest {relative(c.latestAt)}{/if}
+                </span>
+              {/if}
               {#if c.page}
                 <span class="cand-page">
                   No feed: read {methods[c.method ?? ''] ?? 'from the page'}{#if c.shared}, already set up on this server{/if}.

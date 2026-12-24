@@ -215,6 +215,7 @@ type Filter struct {
 	FeedID   int64
 	FolderID int64
 	State    State
+	Also     []State // further states an entry must have (Reader it=read on the starred stream)
 	Exclude  State   // e.g. exclude read (Reader xt=read)
 	Query    string  // FTS5 query over title, excerpt, author and article text
 	IDs      []int64 // restrict to these IDs
@@ -242,10 +243,15 @@ func (f Filter) where() (string, []any) {
 		conds = append(conds, "d.folder_id = ?")
 		args = append(args, f.FolderID)
 	}
-	for _, st := range []struct {
+	type cond struct {
 		s   State
 		neg bool
-	}{{f.State, false}, {f.Exclude, true}} {
+	}
+	states := []cond{{f.State, false}, {f.Exclude, true}}
+	for _, s := range f.Also {
+		states = append(states, cond{s, false})
+	}
+	for _, st := range states {
 		var c string
 		switch st.s {
 		case StateUnread:
@@ -548,7 +554,10 @@ func (s *Store) SkipSponsored(ctx context.Context, userID int64) ([]int64, error
 	return changed, nil
 }
 
+// MarkAllRead marks the filter's unread entries read, up to maxID. The
+// filter's own state still holds: all of Starred is not all of everything.
 func (s *Store) MarkAllRead(ctx context.Context, f Filter, maxID int64) ([]int64, error) {
+	f.Also = append(slices.Clone(f.Also), f.State)
 	f.State, f.MaxID, f.After, f.Limit = StateUnread, maxID, 0, 0
 	where, args := f.where()
 	rows, err := s.db.QueryContext(ctx,
@@ -606,9 +615,10 @@ func (s *Store) Retention(ctx context.Context, olderThan time.Time) (int64, erro
 	for {
 		res, err := s.db.ExecContext(ctx, `
 			DELETE FROM entries WHERE id IN (
-				SELECT id FROM entries
-				 WHERE read_at IS NOT NULL AND starred_at IS NULL
-				   AND id < ? AND last_seen_at < ?
+				SELECT e.id FROM entries e
+				  JOIN (SELECT feed_id, MAX(last_seen_at) AS listed FROM entries GROUP BY feed_id) l ON l.feed_id = e.feed_id
+				 WHERE e.read_at IS NOT NULL AND e.starred_at IS NULL
+				   AND e.id < ? AND e.last_seen_at < ? AND e.last_seen_at < l.listed
 				 LIMIT 500)`, olderThan.UnixMicro(), olderThan.Unix())
 		if err != nil {
 			return total, err

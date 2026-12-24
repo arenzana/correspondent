@@ -15,6 +15,7 @@ import (
 
 	"github.com/mmcdole/gofeed"
 	gfatom "github.com/mmcdole/gofeed/atom"
+	gfjson "github.com/mmcdole/gofeed/json"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
@@ -41,6 +42,7 @@ func Parse(body []byte, feedURL string) (*Parsed, error) {
 	}
 	parser := gofeed.NewParser()
 	parser.AtomTranslator = relatedLinks{}
+	parser.JSONTranslator = plainText{}
 	f, err := parser.Parse(bytes.NewReader(body))
 	if err != nil {
 		if errors.Is(err, gofeed.ErrFeedTypeNotDetected) {
@@ -119,6 +121,8 @@ func normalize(it *gofeed.Item, base string) store.NewEntry {
 		e.PublishedAt = *it.PublishedParsed
 	case it.UpdatedParsed != nil:
 		e.PublishedAt = *it.UpdatedParsed
+	default:
+		e.PublishedAt = dublinCoreDate(it)
 	}
 
 	var encl []store.Enclosure
@@ -194,6 +198,41 @@ func (t relatedLinks) Translate(feed any) (*gofeed.Feed, error) {
 		}
 	}
 	return f, nil
+}
+
+// plainText translates JSON Feed as gofeed does, but turns content_text into
+// HTML: gofeed passes it on as if it were, which runs its paragraphs
+// together and reads a literal "<b>" as markup.
+type plainText struct{ gofeed.DefaultJSONTranslator }
+
+func (t plainText) Translate(feed any) (*gofeed.Feed, error) {
+	f, err := t.DefaultJSONTranslator.Translate(feed)
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range feed.(*gfjson.Feed).Items {
+		if i < len(f.Items) && item.ContentHTML == "" && item.ContentText != "" {
+			f.Items[i].Content = content.FromText(item.ContentText)
+		}
+	}
+	return f, nil
+}
+
+// dublinCoreDate is an item's date from the Dublin Core elements gofeed
+// doesn't read (it reads dc:date), for feeds that give no other.
+func dublinCoreDate(it *gofeed.Item) time.Time {
+	for _, name := range []string{"issued", "created", "available", "modified"} {
+		for _, prefix := range []string{"dcterms", "dc"} {
+			for _, x := range it.Extensions[prefix][name] {
+				for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04Z07:00", time.DateTime, time.DateOnly, time.RFC1123Z, time.RFC1123} {
+					if d, err := time.Parse(layout, strings.TrimSpace(x.Value)); err == nil {
+						return d
+					}
+				}
+			}
+		}
+	}
+	return time.Time{}
 }
 
 // hostname is an address's host, without "www.".

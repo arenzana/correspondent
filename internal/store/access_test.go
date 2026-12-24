@@ -58,7 +58,11 @@ func TestAccessCodes(t *testing.T) {
 	if _, _, err := s.CheckAccessCode(ctx, "ada", code); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("someone else's username: %v", err)
 	}
-	if _, _, err := s.CheckAccessCode(ctx, "appreview", code[:len(code)-1]+"2"); !errors.Is(err, ErrNotFound) {
+	last := "2"
+	if strings.HasSuffix(code, last) {
+		last = "3"
+	}
+	if _, _, err := s.CheckAccessCode(ctx, "appreview", code[:len(code)-1]+last); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("wrong code: %v", err)
 	}
 	list, _ := s.AccessCodes(ctx)

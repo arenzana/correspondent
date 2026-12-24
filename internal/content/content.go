@@ -70,6 +70,8 @@ func Process(raw, base string) Result {
 			switch n.DataAtom {
 			case atom.Script, atom.Style, atom.Noscript:
 				return
+			case atom.Img:
+				chooseSource(n)
 			case atom.P, atom.Br, atom.Div, atom.Li, atom.H1, atom.H2, atom.H3, atom.H4, atom.Blockquote:
 				text.WriteByte(' ')
 			}

@@ -100,6 +100,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if s.checkT(w, r, sess, true) {
 			s.subscriptionEdit(ctx, w, r, sess)
 		}
+	case path == "/reader/api/0/rename-tag" && r.Method == http.MethodPost:
+		if s.checkT(w, r, sess, true) {
+			s.renameTag(ctx, w, r, sess)
+		}
+	case path == "/reader/api/0/disable-tag" && r.Method == http.MethodPost:
+		if s.checkT(w, r, sess, true) {
+			s.disableTag(ctx, w, r, sess)
+		}
 	case path == "/reader/api/0/mark-all-as-read" && r.Method == http.MethodPost:
 		if s.checkT(w, r, sess, true) {
 			s.markAllRead(ctx, w, r, sess)
@@ -331,7 +339,7 @@ func (s *Server) filter(ctx context.Context, r *http.Request, sess session, stre
 		f.State = store.StateStarred
 	case stream == stateRead:
 		f.State = store.StateRead
-	case stream == "user/-/state/com.google/unread":
+	case stream == stateUnread:
 		f.State = store.StateUnread
 	case strings.HasPrefix(stream, feedPrefix):
 		id, err := strconv.ParseInt(strings.TrimPrefix(stream, feedPrefix), 10, 64)
@@ -358,14 +366,19 @@ func (s *Server) filter(ctx context.Context, r *http.Request, sess session, stre
 	switch normalizeStream(q.Get("xt")) {
 	case stateRead:
 		f.Exclude = store.StateRead
+	case stateUnread:
+		f.Exclude = store.StateUnread
 	case stateStar:
 		f.Exclude = store.StateStarred
 	}
+	// it narrows the stream: starred with it=read is what's both.
 	switch normalizeStream(q.Get("it")) {
 	case stateRead:
-		f.State = store.StateRead
+		f.Also = append(f.Also, store.StateRead)
+	case stateUnread:
+		f.Also = append(f.Also, store.StateUnread)
 	case stateStar:
-		f.State = store.StateStarred
+		f.Also = append(f.Also, store.StateStarred)
 	}
 	if v, err := strconv.ParseInt(q.Get("ot"), 10, 64); err == nil && v > 0 {
 		f.MinID = microseconds(v)

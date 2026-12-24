@@ -252,6 +252,36 @@ func TestRetentionKeepsWhatFeedsStillList(t *testing.T) {
 	}
 }
 
+// A feed that answers 304, or fails, for longer than the retention period
+// still lists what it last did.
+func TestRetentionWhileFeedIsQuiet(t *testing.T) {
+	st, ctx := open(t), context.Background()
+	uid, _, ids := fixture(t, st, "a", 4)
+	st.SetState(ctx, uid, "read", ids)
+	st.db.Exec(`UPDATE entries SET last_seen_at = 100`)                     // the last full answer, long ago
+	st.db.Exec(`UPDATE entries SET last_seen_at = 50 WHERE id = ?`, ids[3]) // gone by then
+	n, err := st.Retention(ctx, time.Now().Add(time.Hour))
+	if err != nil || n != 1 {
+		t.Fatalf("deleted %d (%v), want only the one that left the feed", n, err)
+	}
+	if left, _, _ := st.EntryIDs(ctx, Filter{UserID: uid}); !slices.Equal(left, ids[:3]) {
+		t.Fatalf("kept %v", left)
+	}
+}
+
+func TestMarkAllReadKeepsToItsState(t *testing.T) {
+	st, ctx := open(t), context.Background()
+	uid, _, ids := fixture(t, st, "a", 4)
+	st.SetState(ctx, uid, "star", ids[:1])
+	got, err := st.MarkAllRead(ctx, Filter{UserID: uid, State: StateStarred}, 1<<62)
+	if err != nil || !slices.Equal(got, ids[:1]) {
+		t.Fatalf("marked %v (%v), want only the starred %v", got, err, ids[:1])
+	}
+	if got, _ := st.MarkAllRead(ctx, Filter{UserID: uid, State: StateUnread}, 1<<62); len(got) != 3 {
+		t.Fatalf("marked %v of Unread, want the other three", got)
+	}
+}
+
 func TestCounts(t *testing.T) {
 	st, ctx := open(t), context.Background()
 	uid, _, ids := fixture(t, st, "a", 4)

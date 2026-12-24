@@ -35,6 +35,8 @@ type Feed struct {
 	// shared parser reads it); Page reports that to clients.
 	ParserID int64 `json:"-"`
 	Page     bool  `json:"page"`
+	// Text is set for a plain text file followed for its changes.
+	Text     bool  `json:"text"`
 	Unread   int   `json:"unread"`
 	Total    int   `json:"total"`
 	Starred  int   `json:"starred"`
@@ -94,12 +96,12 @@ func (s *Store) DeleteFolder(ctx context.Context, userID, folderID int64) error 
 }
 
 const feedColumns = `f.id, f.user_id, f.folder_id, f.url, f.site_url, f.title, f.description, f.icon_url,
-	f.last_fetch_at, f.last_status, f.error_count, f.last_error, f.etag, f.last_modified, f.interval_sec, f.paused, f.notify, f.full_text, COALESCE(f.parser_id, 0)`
+	f.last_fetch_at, f.last_status, f.error_count, f.last_error, f.etag, f.last_modified, f.interval_sec, f.paused, f.notify, f.full_text, COALESCE(f.parser_id, 0), f.text_body IS NOT NULL`
 
 func scanFeed(sc interface{ Scan(...any) error }, f *Feed, extra ...any) error {
 	var folder sql.NullInt64
 	dest := []any{&f.ID, &f.UserID, &folder, &f.URL, &f.SiteURL, &f.Title, &f.Description, &f.IconURL,
-		&f.LastFetchAt, &f.LastStatus, &f.ErrorCount, &f.LastError, &f.ETag, &f.LastModified, &f.IntervalSec, &f.Paused, &f.Notify, &f.FullText, &f.ParserID}
+		&f.LastFetchAt, &f.LastStatus, &f.ErrorCount, &f.LastError, &f.ETag, &f.LastModified, &f.IntervalSec, &f.Paused, &f.Notify, &f.FullText, &f.ParserID, &f.Text}
 	if err := sc.Scan(append(dest, extra...)...); err != nil {
 		return err
 	}
@@ -371,4 +373,27 @@ func (s *Store) SetFeedURL(ctx context.Context, userID, feedID int64, url string
 	return checkAffected(s.db.ExecContext(ctx, `
 		UPDATE feeds SET url = ?, etag = '', last_modified = '', error_count = 0, last_error = '', next_fetch_at = 0
 		 WHERE id = ? AND user_id = ?`, url, feedID, userID))
+}
+
+// MakeTextFeed makes a feed that has no articles yet a text file followed
+// for its changes. It reports false for one that has: a feed whose address
+// serves text for a while is a feed with a problem.
+func (s *Store) MakeTextFeed(ctx context.Context, feedID int64) (bool, error) {
+	err := checkAffected(s.db.ExecContext(ctx, `UPDATE feeds SET text_body = ''
+		WHERE id = ? AND parser_id IS NULL AND NOT EXISTS (SELECT 1 FROM entries WHERE feed_id = feeds.id)`, feedID))
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// TextBody is a followed text file as last fetched, "" before the first time.
+func (s *Store) TextBody(ctx context.Context, feedID int64) (string, error) {
+	var text sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT text_body FROM feeds WHERE id = ?`, feedID).Scan(&text)
+	return text.String, err
+}
+
+func (s *Store) SetTextBody(ctx context.Context, feedID int64, text string) error {
+	return checkAffected(s.db.ExecContext(ctx, `UPDATE feeds SET text_body = ? WHERE id = ?`, text, feedID))
 }

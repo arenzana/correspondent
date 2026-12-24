@@ -35,6 +35,8 @@ export interface Feed {
   fullText: boolean
   /** Built from a web page with no feed, read by a shared parser. */
   page: boolean
+  /** A plain text file, followed for its changes. */
+  text?: boolean
   unread: number
   total: number
   starred: number
@@ -94,6 +96,8 @@ export interface Candidate {
   method?: 'hfeed' | 'jsonld' | 'links' | 'css'
   /** The server already had this parser (another reader's). */
   shared?: boolean
+  /** A plain text file, followed for its changes. */
+  text?: boolean
   sample?: string[]
 }
 

@@ -580,6 +580,17 @@
     background: var(--fog);
     line-height: 1.5;
   }
+  /* A followed text file's changes. The lines also start with + or −. */
+  .prose :global(pre ins),
+  .prose :global(pre del) {
+    text-decoration: none;
+  }
+  .prose :global(pre ins) {
+    background: color-mix(in oklab, #2e9e5b 22%, transparent);
+  }
+  .prose :global(pre del) {
+    background: color-mix(in oklab, #d1453b 20%, transparent);
+  }
   .prose :global(pre code) {
     padding: 0;
     background: none;

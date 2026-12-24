@@ -213,6 +213,7 @@ type Candidate struct {
 	Page        bool     `json:"page,omitempty"`
 	Method      string   `json:"method,omitempty"`
 	Shared      bool     `json:"shared,omitempty"`
+	Text        bool     `json:"text,omitempty"` // a text file, followed for its changes
 	Sample      []string `json:"sample,omitempty"`
 }
 

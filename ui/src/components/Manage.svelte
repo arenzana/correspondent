@@ -203,6 +203,7 @@
                 {/if}
                 <span class="url" title={f.url}>
                   {#if f.page}<span class="kind" title="This site has no feed; a parser reads its page">Page</span>{/if}
+                  {#if f.text}<span class="kind" title="A text file, followed for its changes">Text file</span>{/if}
                   {f.url.replace(/^https?:\/\//, '')}
                 </span>
                 {#if f.page && f.errorCount > 0}

@@ -41,6 +41,9 @@ clients are concerned.
   on the server and ship built in for popular AI labs; checking for new
   articles never uses AI, and the model only ever returns CSS selectors,
   which are checked against the page before use. Works from Reeder too.
+- **Text files too.** Follow a plain text file, such as a changelog or a
+  policy, and get an article with the lines added and removed each time it
+  changes.
 - **Search everything you've read.** Search finds articles by their text,
   not only titles: results appear as you type in the search box (`⌘K`, `/`
   or the Search tab), and work offline for articles kept on the device.

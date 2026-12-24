@@ -20,6 +20,7 @@ import (
 	"github.com/arenzana/correspondent/internal/fetch"
 	"github.com/arenzana/correspondent/internal/pagefeed"
 	"github.com/arenzana/correspondent/internal/store"
+	"github.com/arenzana/correspondent/internal/textfeed"
 	"github.com/arenzana/correspondent/internal/typesafe"
 )
 
@@ -128,12 +129,32 @@ func (s *Service) Poll(ctx context.Context, f store.Feed) {
 	case resp.NotModified:
 		res.ETag, res.LastModified = f.ETag, f.LastModified
 	default:
-		p, perr := s.parse(ctx, resp.Body, resp.FinalURL, f)
+		var (
+			p    *feed.Parsed
+			perr error
+			text string // a text file's new version
+		)
+		if !f.Text {
+			if p, perr = s.parse(ctx, resp.Body, resp.FinalURL, f); perr != nil && f.ParserID == 0 {
+				// A new subscription to a text file is followed for its changes.
+				if _, ok := textfeed.Read(resp.Body, resp.ContentType); ok {
+					if f.Text, err = s.Store.MakeTextFeed(ctx, f.ID); err != nil {
+						res.Err = "could not save the feed: " + err.Error()
+						break
+					}
+				}
+			}
+		}
+		if f.Text {
+			p, text, perr = s.parseText(ctx, resp, f)
+		}
 		if perr != nil {
 			res.Err = perr.Error()
 			break
 		}
-		if (f.FullText && s.Extract != nil) || s.Jev != nil {
+		if f.Text {
+			// Its article is what changed: nothing to fetch or tidy.
+		} else if (f.FullText && s.Extract != nil) || s.Jev != nil {
 			known, err := s.Store.KnownGUIDs(ctx, f.ID, guidsOf(p.Items))
 			if err != nil {
 				res.Err = "could not read entries: " + err.Error()
@@ -154,6 +175,12 @@ func (s *Service) Poll(ctx context.Context, f store.Feed) {
 		if err != nil {
 			res.Err = "could not save entries: " + err.Error()
 			break
+		}
+		if f.Text && len(p.Items) > 0 {
+			if err := s.Store.SetTextBody(ctx, f.ID, text); err != nil {
+				res.Err = "could not save the file: " + err.Error()
+				break
+			}
 		}
 		if inserted > 0 && s.OnNewEntries != nil {
 			go s.OnNewEntries(context.WithoutCancel(ctx), f, since)
@@ -232,6 +259,9 @@ type Candidate struct {
 	Method string   `json:"method,omitempty"`
 	Shared bool     `json:"shared,omitempty"`
 	Sample []string `json:"sample,omitempty"`
+
+	// Text is a plain text file, followed for its changes.
+	Text bool `json:"text,omitempty"`
 
 	builtin bool
 }

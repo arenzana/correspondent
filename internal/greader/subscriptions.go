@@ -47,8 +47,8 @@ func (s *Server) subscriptionEdit(ctx context.Context, w http.ResponseWriter, r 
 		return
 	}
 	title := r.Form.Get("t")
-	add := strings.TrimPrefix(r.Form.Get("a"), labelPrefix)
-	remove := strings.TrimPrefix(r.Form.Get("r"), labelPrefix)
+	add := labelName(r.Form.Get("a"))
+	remove := labelName(r.Form.Get("r"))
 	for _, stream := range streams {
 		ref := strings.TrimPrefix(stream, feedPrefix)
 		switch r.Form.Get("ac") {
@@ -142,4 +142,68 @@ func (s *Server) edit(ctx context.Context, sess session, id int64, title, add, r
 		folder = &fid
 	}
 	return s.Store.UpdateFeed(ctx, sess.userID, id, t, folder, add == "" && remove != "")
+}
+
+// labelName is the folder a label stream names, whichever user form the
+// app uses (user/-/label/News, user/isma/label/News), or a bare name.
+func labelName(s string) string {
+	return strings.TrimSpace(strings.TrimPrefix(normalizeStream(s), labelPrefix))
+}
+
+// folder finds the folder rename-tag and disable-tag act on: s is its
+// stream, or t its name.
+func (s *Server) folder(ctx context.Context, w http.ResponseWriter, r *http.Request, sess session) (int64, map[int64]string, bool) {
+	name := labelName(r.Form.Get("s"))
+	if name == "" {
+		name = labelName(r.Form.Get("t"))
+	}
+	names, _, err := s.folderNames(ctx, sess.userID)
+	if err != nil {
+		s.fail(w, err)
+		return 0, nil, false
+	}
+	for id, n := range names {
+		if n == name {
+			return id, names, true
+		}
+	}
+	http.Error(w, "Not Found", http.StatusNotFound)
+	return 0, nil, false
+}
+
+// renameTag renames a folder to the label in dest.
+func (s *Server) renameTag(ctx context.Context, w http.ResponseWriter, r *http.Request, sess session) {
+	id, names, ok := s.folder(ctx, w, r, sess)
+	if !ok {
+		return
+	}
+	dest := labelName(r.Form.Get("dest"))
+	if dest == "" {
+		http.Error(w, "Bad Request", http.StatusBadRequest)
+		return
+	}
+	for other, n := range names {
+		if n == dest && other != id {
+			http.Error(w, "a folder with that name already exists", http.StatusBadRequest)
+			return
+		}
+	}
+	if err := s.Store.RenameFolder(ctx, sess.userID, id, dest); err != nil {
+		s.fail(w, err)
+		return
+	}
+	plain(w, "OK")
+}
+
+// disableTag deletes a folder; its feeds stay, in no folder.
+func (s *Server) disableTag(ctx context.Context, w http.ResponseWriter, r *http.Request, sess session) {
+	id, _, ok := s.folder(ctx, w, r, sess)
+	if !ok {
+		return
+	}
+	if err := s.Store.DeleteFolder(ctx, sess.userID, id); err != nil {
+		s.fail(w, err)
+		return
+	}
+	plain(w, "OK")
 }
