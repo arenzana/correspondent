@@ -7,6 +7,14 @@ change behaviour; the Google Reader API stays compatible throughout.
 
 ## [Unreleased]
 
+## [1.0.1] - 2027-01-01
+
+### Changed
+
+- Updated dependencies. Web app: Svelte 5.64.0 and Vite 8.4.6. `corr`:
+  Bubble Tea 2.4.2, Lip Gloss 2.1.2 and `x/ansi` 0.12.4. Also their indirect
+  dependencies, and those of SQLite and the Anthropic SDK.
+
 ## [1.0.0] - 2026-12-24
 
 The first stable release.
